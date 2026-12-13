@@ -1,0 +1,226 @@
+{
+  "info": {
+    "name": "CRM Застройщика — Clients API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 • Список до проверки",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5173/api/clients",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"29 clients\", () => pm.expect(pm.response.json()).to.have.lengthOf(29));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 • Создать временного клиента",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5173/api/clients",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{temporaryId}}\",\n  \"name\": \"Postman Test\",\n  \"phone\": \"+7 000 000 99 91\",\n  \"email\": \"postman@example.invalid\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"createdId\");",
+              "pm.collectionVariables.set(\"temporaryId\", \"postman-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Created temporary client\", () => {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"temporaryId\"));",
+              "  pm.collectionVariables.set(\"createdId\", pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 • Изменить имя",
+      "request": {
+        "method": "PATCH",
+        "url": "http://127.0.0.1:5173/api/clients/{{temporaryId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman Updated\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get(\"temporaryId\");",
+              "if (!/^postman-[a-f0-9-]{36}$/.test(id) || id !== pm.collectionVariables.get(\"createdId\")) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Updated name and same ID\", () => {",
+              "  pm.expect(pm.response.json().name).to.equal(\"Postman Updated\");",
+              "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"createdId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 • Проверить изменение",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5173/api/clients/{{temporaryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get(\"temporaryId\");",
+              "if (!/^postman-[a-f0-9-]{36}$/.test(id) || id !== pm.collectionVariables.get(\"createdId\")) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Updated name and same ID\", () => {",
+              "  pm.expect(pm.response.json().name).to.equal(\"Postman Updated\");",
+              "  pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"createdId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 • Удалить временного клиента",
+      "request": {
+        "method": "DELETE",
+        "url": "http://127.0.0.1:5173/api/clients/{{temporaryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get(\"temporaryId\");",
+              "if (!/^postman-[a-f0-9-]{36}$/.test(id) || id !== pm.collectionVariables.get(\"createdId\")) { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Empty response\", () => pm.expect(pm.response.text()).to.equal(\"\"));",
+              "if (pm.response.code === 204) pm.collectionVariables.unset(\"createdId\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 • Подтвердить удаление",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5173/api/clients/{{temporaryId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 • Итоговый список",
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5173/api/clients",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"29 clients\", () => pm.expect(pm.response.json()).to.have.lengthOf(29));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

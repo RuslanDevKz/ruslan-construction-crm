@@ -1,10 +1,11 @@
+import { useCrm } from './useCrm'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Building2, Calendar, ChevronDown, ClipboardList, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Settings as SettingsIcon, UserRound, Users, X } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { expireBookings, initialData, crmName, paymentStatuses, phoneKey, type Data, type Employee, type Task } from './data'
+import { crmName, paymentStatuses, phoneKey, type Employee, type Task } from './data'
 import { Dashboard } from './Dashboard'
 import { Bookings, Clients, Deals, Missing, Payments, Properties, Reports, Settings, Tasks, Visits } from './pages'
 import { Avatar, Modal, optionsOf, value, type Editor } from './ui'
@@ -39,7 +40,7 @@ function Sidebar({open,close,employee}: {open:boolean;close:()=>void;employee?:E
     </aside>
   </>
 }
-function Header({page,openMenu,reset,notificationCount,employee,switchMode}: {page:Page|undefined;openMenu:()=>void;reset:()=>void;notificationCount:number;employee?:Employee;switchMode:()=>void}) {
+function Header({page,openMenu,notificationCount,employee,switchMode}: {page:Page|undefined;openMenu:()=>void;notificationCount:number;employee?:Employee;switchMode:()=>void}) {
   const [open,setOpen]=useState<'alerts'|'profile'|null>(null)
   const toggle=(item:'alerts'|'profile')=>setOpen(current=>current===item?null:item)
   return <header className="header" onKeyDown={event=>{if(event.key==='Escape')setOpen(null)}}>
@@ -50,7 +51,7 @@ function Header({page,openMenu,reset,notificationCount,employee,switchMode}: {pa
       {!employee&&<button className="icon-button notification" aria-label="Уведомления" aria-expanded={open==='alerts'} onClick={()=>toggle('alerts')}><Bell/>{notificationCount>0&&<i/>}</button>}
       <button className="profile" aria-label={'Профиль '+(employee?.name??'Айдана Садыкова')} aria-expanded={open==='profile'} onClick={()=>toggle('profile')}><Avatar name={employee?.name??'Айдана Садыкова'}/><span><strong>{employee?.name??'Айдана Садыкова'}</strong><small>{employee?.role??'Менеджер'}</small></span><ChevronDown/></button>
       {open==='alerts'&&<div className="popover alerts"><strong>Уведомления</strong><Link to="/payments" onClick={()=>setOpen(null)}>Платежи к напоминанию: {notificationCount}</Link><Link to="/tasks" onClick={()=>setOpen(null)}>Открыть задачи</Link><Link to="/bookings" onClick={()=>setOpen(null)}>Посмотреть сроки брони</Link></div>}
-      {open==='profile'&&<div className="popover"><strong>{employee?.name??'Айдана Садыкова'}</strong><button onClick={()=>{setOpen(null);switchMode()}}>Сменить демо-роль</button>{!employee&&<><Link to="/settings" onClick={()=>setOpen(null)}>Настройки</Link><button onClick={()=>{setOpen(null);reset()}}>Сбросить демоданные</button><Link to="/login" onClick={()=>setOpen(null)}>Демо-вход</Link></>}</div>}
+      {open==='profile'&&<div className="popover"><strong>{employee?.name??'Айдана Садыкова'}</strong><button onClick={()=>{setOpen(null);switchMode()}}>Сменить демо-роль</button>{!employee&&<><Link to="/settings" onClick={()=>setOpen(null)}>Настройки</Link><Link to="/login" onClick={()=>setOpen(null)}>Демо-вход</Link></>}</div>}
     </div>
   </header>
 }
@@ -67,9 +68,10 @@ function Login() {
   </section></main>
 }
 function App() {
-  const [data,setData]=useState(()=>expireBookings(initialData))
-  const [editor,setEditor]=useState<{content:Editor;key:number}|null>(null)
   const [notice,setNotice]=useState('')
+  const {data,status,update}=useCrm(setNotice)
+  const [editor,setEditor]=useState<{content:Editor;key:number}|null>(null)
+
   const [menu,setMenu]=useState(false)
   const [employeeId,setEmployeeId]=useState('')
   const employee=data.employees.find(row=>row.id===employeeId&&row.access==='Активен')
@@ -82,10 +84,7 @@ function App() {
     const timer=setTimeout(()=>setNotice(''),3400)
     return ()=>clearTimeout(timer)
   },[notice])
-  useEffect(()=>{
-    const timer=setInterval(()=>setData(current=>expireBookings(current)),1000)
-    return ()=>clearInterval(timer)
-  },[])
+
   useEffect(()=>{
     if(!menu)return
     const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setMenu(false)}
@@ -93,10 +92,7 @@ function App() {
     return ()=>window.removeEventListener('keydown',onKey)
   },[menu])
 
-  function update(change:(data:Data)=>Data,message?:string) {
-    setData(change)
-    if(message)setNotice(message)
-  }
+
   const edit=useCallback((content:Editor)=>setEditor(current=>({content,key:(current?.key??0)+1})),[])
   const scopedData=manager?{
     ...data,
@@ -121,13 +117,14 @@ function App() {
   }
   const pending=data.payments.filter(item=>item.status===paymentStatuses[0]&&!item.reminded).length
   function remind(){edit({title:'Отправить все напоминания',info:<p>Неоплаченных платежей без отметки: {pending}. Отправка имитируется в CRM.</p>,submit:'Подтвердить',save:()=>update(current=>({...current,payments:current.payments.map(item=>item.status===paymentStatuses[1]?item:{...item,reminded:true})}),'Демо-напоминания отмечены')})}
-  function reset(){edit({title:'Сбросить демоданные?',info:<p>Приложение восстановит исходные записи.</p>,submit:'Сбросить',save:()=>update(()=>expireBookings(initialData),'Демоданные восстановлены')})}
+
   if(location.pathname==='/login')return <Login/>
+  if(status)return <main className="main-content"><p>{status}</p>{status!=="Загрузка CRM…"&&<button onClick={()=>window.location.reload()}>Обновить страницу</button>}</main>
   if(!allowed(employee,location.pathname))return <Navigate to={employee?.role==='Администратор'?'/settings':'/leads'} replace/>
   return <div className="layout">
     <Sidebar employee={employee} open={menu} close={()=>setMenu(false)}/>
     <div className="main">
-      <Header key={location.pathname} page={page} openMenu={()=>setMenu(true)} reset={reset} notificationCount={pending} employee={employee} switchMode={switchMode}/>
+      <Header key={location.pathname} page={page} openMenu={()=>setMenu(true)} notificationCount={pending} employee={employee} switchMode={switchMode}/>
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Dashboard {...workspace} remind={remind}/>}/>
@@ -149,3 +146,4 @@ function App() {
   </div>
 }
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>)
+
