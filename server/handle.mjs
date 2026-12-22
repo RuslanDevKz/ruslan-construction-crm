@@ -1,3 +1,4 @@
+import { intake } from './intake.mjs'
 import { demo } from './demo.mjs'
 import { login, identity, visible, merge, changeUsers } from './auth.mjs'
 import { isDeepStrictEqual } from 'node:util'
@@ -24,6 +25,7 @@ export default async function handle(req, res, local, path) {
   if (!process.env.MONGODB_URI) return send(503, {error:'Missing database configuration'})
   try {
     client ??= new MongoClient(process.env.MONGODB_URI.trim(), {serverSelectionTimeoutMS: 6000, maxPoolSize: 5})
+    if(path==='/leads')return await intake(client,req,res,send,local)
     const match = /^\/clients(?:\/([\w-]+))?\/?$/.exec(path)
     if (path==='/auth' && req.method!=='POST') return send(405,{})
     if (!match && path!=='/demo' && path!=='/crm' && path!=='/auth') return send(404,{})

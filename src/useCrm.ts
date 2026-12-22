@@ -44,6 +44,28 @@ export function useCrm(notify:(message:string)=>void) {
   useEffect(()=>{
     const controller=new AbortController()
     let userRole=''
+    let refreshing=false
+    const idle=()=>!pending.current&&!failed.current&&!document.hidden&&!document.querySelector('dialog[open]')
+    async function refresh(){
+      if(demoMode||refreshing||!version.current||!idle())return
+      refreshing=true
+      const start=version.current
+      try{
+        const response=await fetch(endpoint,{signal:controller.signal})
+        if(response.status===401){setAuth('login');return}
+        if(!response.ok)return
+        const doc=await response.json()
+        if(controller.signal.aborted||!idle()||version.current!==start)return
+        if(doc.user.id!==currentUser||doc.user.role!==userRole){location.reload();return}
+        if(doc.version<=start)return
+        version.current=doc.version
+        current.current=doc.data
+        setData(doc.data)
+        setUser(doc.user)
+      }catch{/* A transient network failure is retried on focus or the next tick. */}
+      finally{refreshing=false}
+    }
+    let currentUser=''
     async function load(){
       try {
         const response=await fetch(endpoint,{signal:controller.signal})
@@ -51,6 +73,7 @@ export function useCrm(notify:(message:string)=>void) {
         if (!response.ok) throw new Error()
         const doc=await response.json()
         if (controller.signal.aborted) return
+        currentUser=doc.user.id
         userRole=doc.user.role
         setUser(doc.user)
         current.current=doc.data
@@ -69,9 +92,11 @@ export function useCrm(notify:(message:string)=>void) {
     }
     function warn(e:BeforeUnloadEvent){if(pending.current){e.preventDefault();e.returnValue=true}}
     window.addEventListener('beforeunload',warn)
+    const sync=setInterval(refresh,45000)
+    window.addEventListener('focus',refresh)
     void load()
     const timer=setInterval(checkBookings,1000)
-    return ()=>{window.removeEventListener('beforeunload',warn);controller.abort();clearInterval(timer)}
+    return ()=>{clearInterval(sync);window.removeEventListener('focus',refresh);window.removeEventListener('beforeunload',warn);controller.abort();clearInterval(timer)}
   },[])
 
   function update(change:(data:Data)=>Data,message?:string,reset?:{id:string;password:string}){

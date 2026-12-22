@@ -7,6 +7,7 @@ const client = new MongoClient(process.env.MONGODB_URI)
 const db = client.db()
 const workspaces = db.collection('workspaces')
 try {
+  await db.collection('lead_limits').createIndex({expires:1},{expireAfterSeconds:0})
   await db.collection('public_demos').createIndex({expires:1},{expireAfterSeconds:0})
   await new Client(db).index()
   await client.withSession(session=>session.withTransaction(async()=>{
