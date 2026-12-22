@@ -1,3 +1,4 @@
+import { roster } from './demo-clients.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 
 // This handler receives only the demo collection. It never resolves real accounts.
@@ -8,10 +9,12 @@ function seed(){
   const employees=['Алия','Марат'].map((name,i)=>({id:'e'+i,name,email:'agent'+i+'@example.invalid',access:'Активен',role:'Менеджер'}))
   const projects=[{id:'p0',name:'ЖК «Горизонт»',address:'Астана, Есиль',progress:68},{id:'p1',name:'ЖК «Парк»',address:'Астана, Нура',progress:45}]
   const stages=['Новая заявка','Связались','Подбор','Бронь','Договор подписан','Отказ']
-  const clients=['Алина','Арман','Мадина','Сергей','Дана','Руслан'].map((name,i)=>({
-    id:'c'+i,name,phone:'+7 000 000 00 0'+i,email:'client'+i+'@example.invalid',manager:'e'+i%2,contact:date(-i)
+  const clients=roster.map(([name,manager],i)=>({
+    id:'sample-'+i,name,manager,contact:date(-(i%14)),
+    phone:'+7 000 731 00 '+String(i+1).padStart(2,'0'),email:'sample-'+(i+1)+'@example.invalid'
   }))
-  const deals=clients.map((c,i)=>({
+  const participants=clients.slice(12,12+stages.length)
+  const deals=participants.map((c,i)=>({
     id:'d'+i,client:c.id,project:'p'+i%2,manager:c.manager,source:'Сайт',stage:stages[i],created:date(-i),
     rooms:2,budget:35000000,method:'Ипотека',history:[{at:date(-i),note:'Заявка с сайта'}],
     ...(i===3?{bookings:[date(0)]}:{}),
@@ -25,7 +28,7 @@ function seed(){
   }))
   return {clients,deals,employees,projects,units,
     tasks:[{id:'t1',manager:'e0',deal:'d0',title:'Уточнить пожелания клиента',due:date(1)+'T11:00',status:'Открыта'}],
-    visits:[{id:'v1',client:'c2',project:'p0',date:date(1),time:'14:00',status:'Подтверждён'}],
+    visits:[{id:'v1',client:participants[2].id,project:'p0',date:date(1),time:'14:00',status:'Подтверждён'}],
     payments:[{id:'pay1',unit:'u4',date:date(0),paidAt:date(0),amount:12000000,status:'Оплачен'},
       {id:'pay2',unit:'u4',date:date(3),amount:20000000,status:'Ожидает оплаты'}]}
 }
@@ -33,7 +36,7 @@ function seed(){
 export async function demo(rows,req,res,body,local,valid){
   const cookie=req.headers.cookie?.match(/(?:^|; *)crm_demo=([a-f0-9]{64})(?:;|$)/)?.[1]
   const sid=cookie || randomBytes(32).toString('hex')
-  const _id=createHash('sha256').update(sid).digest('hex')
+  const _id=createHash('sha256').update('roster-31:'+sid).digest('hex')
   const expires=new Date(Date.now()+lifetime*1000)
   const setCookie=age=>res.setHeader('Set-Cookie','crm_demo='+sid+'; Path=/api/demo; Max-Age='+age+'; HttpOnly; SameSite=Strict'+(local?'':'; Secure'))
   if(req.method==='GET'){
