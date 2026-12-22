@@ -21,8 +21,8 @@ function document(row) {
 }
 
 export class Client {
-  constructor(db,session) {
-    this.rows = db.collection('clients')
+  constructor(db,session,collection='clients') {
+    this.rows = db.collection(collection)
     this.options = {session}
   }
 

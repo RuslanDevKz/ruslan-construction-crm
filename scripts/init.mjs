@@ -1,6 +1,6 @@
 import { MongoClient } from 'mongodb'
 import { deepStrictEqual } from 'node:assert'
-import { initialData } from '../src/data.ts'
+const initialData = {clients:[],employees:[],projects:[],deals:[],units:[],visits:[],tasks:[],payments:[]}
 import { Client } from '../server/Client.mjs'
 
 const client = new MongoClient(process.env.MONGODB_URI)

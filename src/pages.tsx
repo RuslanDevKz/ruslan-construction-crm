@@ -160,7 +160,7 @@ export function Payments(workspace:Workspace) {
     paymentEditor(workspace,selected)
     setParams({}, {replace:true})
   },[selected,edit,setParams])
-  return <ListPanel title="График платежей" subtitle="Сроки оплаты и демонстрационные напоминания" query={query} onSearch={setQuery} placeholder="Клиент, объект или квартира" filters={<Filter label="Все статусы" options={paymentStatuses} value={filter('status')} onChange={change('status')}/>}>
+  return <ListPanel title="График платежей" subtitle="Сроки оплаты и отметки о напоминаниях" query={query} onSearch={setQuery} placeholder="Клиент, объект или квартира" filters={<Filter label="Все статусы" options={paymentStatuses} value={filter('status')} onChange={change('status')}/>}>
     <DataTable key={key} rows={data.payments.map(row=>({...row,details:paymentDetails(data,row)})).filter(row=>matches(query,row.details.name,row.details.project,row.details.number)&&(!filter('status')||filter('status')===row.status))} edit={row=>paymentEditor(workspace,row)} columns={[
       {label:'Клиент',render:row=><Person name={row.details.name}/>},{label:'Объект',render:row=>row.details.project},{label:'Квартира',render:row=>'№ '+row.details.number},
       {label:'Сумма',render:row=><strong>{tenge(row.amount)}</strong>},{label:'Срок',render:row=>displayDate(row.date)},{label:'Статус',render:row=><Badge>{row.status}</Badge>},

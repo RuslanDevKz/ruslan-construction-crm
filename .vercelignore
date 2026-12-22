@@ -1,0 +1,13 @@
+.env
+.env.*
+.git
+.vercel
+node_modules
+dist
+postman
+*.local
+*.log
+*.pem
+*.key
+*.p12
+*.pfx

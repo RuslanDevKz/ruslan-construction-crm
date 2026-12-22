@@ -1,3 +1,5 @@
+import { login, identity, visible, merge, changeUsers } from './auth.mjs'
+import { isDeepStrictEqual } from 'node:util'
 import { Client, RequestError } from './Client.mjs'
 import { MongoClient } from 'mongodb'
 
@@ -18,20 +20,14 @@ export default async function handle(req, res, local, path) {
     res.statusCode = status
     res.end(JSON.stringify(body))
   }
-  const password = process.env.CRM_PASSWORD
-  if (password) {
-    if (req.headers.authorization !== 'Basic ' + Buffer.from('crm:' + password).toString('base64')) {
-      res.setHeader('WWW-Authenticate','Basic realm="CRM"')
-      return send(401, {error:'Unauthorized'})
-    }
-  } else if (local !== true) return send(503, {error:'Set CRM_PASSWORD'})
   if (!process.env.MONGODB_URI) return send(503, {error:'Missing database configuration'})
   try {
-    client ??= new MongoClient(process.env.MONGODB_URI, {serverSelectionTimeoutMS: 6000, maxPoolSize: 5})
+    client ??= new MongoClient(process.env.MONGODB_URI.trim(), {serverSelectionTimeoutMS: 6000, maxPoolSize: 5})
     const match = /^\/clients(?:\/([\w-]+))?\/?$/.exec(path)
-    if (!match && path!=='/crm') return send(404,{})
+    if (path==='/auth' && req.method!=='POST') return send(405,{})
+    if (!match && path!=='/crm' && path!=='/auth') return send(404,{})
     const method = req.method
-    if (!(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','PUT']).includes(method)) {
+    if (path!=='/auth' && !(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','PUT']).includes(method)) {
       return send(405,{})
     }
     let body
@@ -49,22 +45,36 @@ export default async function handle(req, res, local, path) {
       }
     }
     const db = client.db()
-    const collection = db.collection('workspaces')
+    if (path==='/auth') return send(...await login(db,req,res,body,local))
+    const primary = db.collection('workspaces')
     const result = await client.withSession(session=>session.withTransaction(async()=>{
-      const doc = await collection.findOne({_id:'main',clientSchema:1},{session})
+      let doc = await primary.findOne({_id:'main',clientSchema:1},{session})
       if (!doc) throw new RequestError(503,'Run db:init')
-      const model = new Client(db,session)
+      const user = await identity(db,session,req,doc)
+      if (!user) return [401,{setup:local && !(await db.collection('accounts').findOne({_id:'owner'},{session}))}]
+      // Select the namespace exclusively from the authenticated server-side account.
+      const collection = user.sandbox ? db.collection('lesson_workspaces') : primary
+      if (user.sandbox) {
+        doc = await collection.findOne({_id:'main',clientSchema:1},{session})
+        if (!doc) return [503,{}]
+      }
+      const model = new Client(db,session,user.sandbox?'lesson_clients':'clients')
       const filter = {_id:'main',version:doc.version}
       if (match) {
+        if (user.role!=='Владелец' && user.role!=='Руководитель') return [403,{}]
+        if (req.headers['if-match'] && req.headers['if-match']!==String(doc.version)) return [412,{}]
         const response = await model.handle(method,match[1],body,doc.data)
         if (method!=='GET') await collection.updateOne(filter,{$inc:{version:1}},{session})
         return response
       }
       const before = await model.list()
-      if (method==='GET') return [200,{version:doc.version,data:{...doc.data,clients:before}}]
+      const full = {...doc.data,clients:before}
+      if (method==='GET') return [200,{version:doc.version,user,data:visible(user,full)}]
       if (!Number.isSafeInteger(body?.version) || !valid(body.data)) throw new RequestError(400,'Invalid CRM data')
       if (body.version!==doc.version) throw new RequestError(409,'Version conflict')
-      const {clients,...data} = body.data
+      const {clients,...data} = merge(user,full,body.data)
+      if (!isDeepStrictEqual(data.employees,doc.data.employees) || body.reset)
+        await changeUsers(db,session,user,data,body.reset)
       await model.sync(before,clients,data.employees)
       await collection.updateOne(filter,{$set:{data},$inc:{version:1}},{session})
       return [200,{version:doc.version+1}]
@@ -78,3 +88,4 @@ export default async function handle(req, res, local, path) {
     return send(503,{error:'Database unavailable'})
   }
 }
+

@@ -3,9 +3,10 @@ import { numeric, optionsOf, value, type Editor } from './ui'
 
 export type Workspace = {
   data: Data
-  update: (change: (data: Data)=>Data, message?: string)=>void
+  update: (change: (data: Data)=>Data, message?: string,reset?:{id:string;password:string})=>void
   edit: (editor: Editor)=>void
   manager?: string
+  removeClient?:(id:string)=>void
   phoneTaken: (phone:string)=>boolean
   dealForTask: (task:Task)=>{deal:Deal;clientName:string}|undefined
 }
@@ -82,7 +83,8 @@ export function clientEditor(workspace:Workspace, client?:Client) {
   const deals = data.deals.filter(deal=>deal.client===client?.id&&!deal.archived)
   edit({title:client?'Карточка клиента':'Новый клиент',
     info:client&&<details className="record-history"><summary>Сделки клиента ({deals.length})</summary><ul>{deals.map(deal=><li key={deal.id}><button className="text-button" onClick={()=>dealEditor(workspace,deal)}>{named(data.projects,deal.project)} · {deal.stage}</button></li>)}</ul></details>,
-    actions:client&&<button className="button secondary" onClick={()=>dealEditor(workspace,undefined,client)}>Создать сделку</button>,
+    actions:client&&<><button className="button secondary" onClick={()=>dealEditor(workspace,undefined,client)}>Создать сделку</button>
+      {workspace.removeClient&&<button className="button danger" onClick={()=>edit({title:'Удалить клиента?',info:<p>{client.name}</p>,submit:'Удалить',save:()=>workspace.removeClient?.(client.id)})}>Удалить</button>}</>,
     fields:[
       {name:'name',label:'Имя клиента',value:client?.name},
       {name:'phone',label:'Телефон',type:'tel',value:client?.phone},
@@ -125,10 +127,10 @@ export function bookingEditor(workspace:Workspace, deal:Deal) {
     ],
     save:form=>{
       const id=value(form,'unit'),until=value(form,'until')
-      const getUnit=(current:Data)=>expireBookings(current).units.find(unit=>unit.id===id&&unit.project===deal.project&&(unit.status==='Свободна'||unit.deal===deal.id))
+      const getUnit=(current:Data)=>expireBookings(current,undefined,!!workspace.manager).units.find(unit=>unit.id===id&&unit.project===deal.project&&(unit.status==='Свободна'||unit.deal===deal.id))
       if(!getUnit(data)||until<=astanaTime())return 'Выберите доступную квартиру и будущий срок.'
       update(current=>{
-        current=expireBookings(current)
+        current=expireBookings(current,undefined,!!workspace.manager)
         const chosen=getUnit(current)
         const existing=current.deals.find(row=>row.id===deal.id&&!row.archived&&!row.contract&&row.stage!=='Отказ')
         if(!chosen||!existing)return current
@@ -235,23 +237,26 @@ export function employeeEditor(workspace:Workspace, employee?:Employee) {
   const {data,edit,update}=workspace
   edit({title:employee?'Сотрудник':'Новый сотрудник',fields:[
     {name:'name',label:'Имя',value:employee?.name},{name:'email',label:'Почта',type:'email',value:employee?.email},
+    {name:'password',label:employee?'Новый пароль (оставьте пустым без смены)':'Пароль',type:'password',optional:!!employee,placeholder:'Минимум 12 символов'},
     {name:'role',label:'Роль',options:roles,value:employee?.role},{name:'access',label:'Доступ',options:['Активен','Отключён'],value:employee?.access??'Активен'},
   ],save:form=>{
     const name=value(form,'name'),email=value(form,'email').toLowerCase()
     if(!name)return 'Укажите имя.'
     if(data.employees.some(row=>row.id!==employee?.id&&row.email===email))return 'Эта почта уже используется.'
+    const password=String(form.get('password')??'')
+    if(password && (password.length<12 || password.length>256))return 'Введите от 12 до 256 символов.'
     const row:Employee={id:employee?.id??uid(),name,email,role:value(form,'role'),access:value(form,'access')}
-    update(current=>({...current,employees:replace(current.employees,row)}),'Сотрудник сохранён')
+    update(current=>({...current,employees:replace(current.employees,row)}),'Сотрудник сохранён',password?{id:row.id,password}:undefined)
   }})
 }
 
 export function projectEditor(workspace:Workspace, project?:Project) {
   workspace.edit({title:project?'Жилой комплекс':'Новый жилой комплекс',fields:[
-    {name:'name',label:'Название',value:project?.name},{name:'address',label:'Адрес',value:project?.address},
+    {name:'name',label:'Название',value:project?.name},{name:'address',label:'Адрес',value:project?.address},{name:'progress',label:'Готовность строительства, %',type:'number',min:0,max:100,value:project?.progress??0},
   ],save:form=>{
     const name=value(form,'name'),address=value(form,'address')
     if(!name||!address)return 'Укажите название и адрес.'
-    workspace.update(current=>({...current,projects:replace(current.projects,{id:project?.id??uid(),name,address})}),'Жилой комплекс сохранён')
+    workspace.update(current=>({...current,projects:replace(current.projects,{id:project?.id??uid(),name,address,progress:numeric(form,'progress')})}),'Жилой комплекс сохранён')
   }})
 }
 
@@ -276,7 +281,7 @@ export function paymentEditor(workspace:Workspace, payment:Payment) {
   const {name,project,number}=paymentDetails(workspace.data,payment)
   workspace.edit({title:'Карточка платежа',info:<p className="record-note">{name} · {project} · квартира № {number}</p>,
     actions:payment.status===paymentStatuses[0]&&!payment.reminded&&<button className="button secondary" onClick={()=>workspace.edit({
-      title:'Отметить напоминание?',info:<p>CRM сохранит отметку в демонстрационных данных.</p>,submit:'Подтвердить',save:()=>workspace.update(current=>({...current,payments:replace(current.payments,{...payment,reminded:true})}),'Демо-напоминание отмечено'),
+      title:'Отметить напоминание?',info:<p>CRM сохранит отметку в базе данных.</p>,submit:'Подтвердить',save:()=>workspace.update(current=>({...current,payments:replace(current.payments,{...payment,reminded:true})}),'Напоминание отмечено'),
     })}>Напомнить</button>,
     fields:[{name:'amount',label:'Сумма, ₸',type:'number',min:1,value:payment.amount},{name:'date',label:'Срок платежа',type:'date',value:payment.date},{name:'status',label:'Статус',options:paymentStatuses,value:payment.status}],
     save:form=>{

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { expireBookings, initialData, type Data } from './data'
+import { expireBookings, type Employee, type Data } from './data'
 
+const initialData:Data={clients:[],employees:[],projects:[],deals:[],units:[],visits:[],tasks:[],payments:[]}
 export function useCrm(notify:(message:string)=>void) {
+  const [user,setUser]=useState<Employee>()
+  const [auth,setAuth]=useState<'login'|'setup'>()
+  const pending=useRef(0)
   const [data,setData] = useState(initialData)
   const [status,setStatus] = useState('Загрузка CRM…')
   const current = useRef(initialData)
@@ -9,19 +13,21 @@ export function useCrm(notify:(message:string)=>void) {
   const queue = useRef(Promise.resolve())
   const failed = useRef(false)
 
-  function save(next:Data,message?:string) {
+  function save(next:Data,message?:string,reset?:{id:string;password:string}) {
     if (failed.current) return
+    pending.current++
     current.current = next
     setData(next)
     queue.current = queue.current.then(async()=>{
       if (failed.current) return
       const response = await fetch('/api/crm',{
         method:'PUT',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({version:version.current,data:next})
+        body:JSON.stringify({version:version.current,data:next,reset})
       })
+      if(response.status===401){failed.current=true;setAuth('login');return}
       if (response.status===409) {
         failed.current=true
-        setStatus('Данные изменились в другой вкладке. Последние правки не сохранены.')
+        setStatus('Конфликт версии или повтор номера телефона. Обновите данные.')
         return
       }
       if (!response.ok) throw new Error()
@@ -30,17 +36,21 @@ export function useCrm(notify:(message:string)=>void) {
     }).catch(()=>{
       failed.current=true
       setStatus('Не удалось подтвердить сохранение изменений.')
-    })
+    }).finally(()=>{pending.current--})
   }
 
   useEffect(()=>{
     const controller=new AbortController()
+    let userRole=''
     async function load(){
       try {
         const response=await fetch('/api/crm',{signal:controller.signal})
+        if(response.status===401){setAuth((await response.json()).setup?'setup':'login');return}
         if (!response.ok) throw new Error()
         const doc=await response.json()
         if (controller.signal.aborted) return
+        userRole=doc.user.role
+        setUser(doc.user)
         current.current=doc.data
         version.current=doc.version
         setData(doc.data)
@@ -51,17 +61,37 @@ export function useCrm(notify:(message:string)=>void) {
       }
     }
     function checkBookings(){
-      if (!version.current || failed.current) return
-      const next=expireBookings(current.current)
+      if (!version.current || failed.current || !current.current.employees.length) return
+      const next=expireBookings(current.current,undefined,userRole==='Менеджер')
       if (next!==current.current) save(next)
     }
+    function warn(e:BeforeUnloadEvent){if(pending.current){e.preventDefault();e.returnValue=true}}
+    window.addEventListener('beforeunload',warn)
     void load()
     const timer=setInterval(checkBookings,1000)
-    return ()=>{controller.abort();clearInterval(timer)}
+    return ()=>{window.removeEventListener('beforeunload',warn);controller.abort();clearInterval(timer)}
   },[])
 
-  function update(change:(data:Data)=>Data,message?:string){
-    save(change(current.current),message)
+  function update(change:(data:Data)=>Data,message?:string,reset?:{id:string;password:string}){
+    save(change(current.current),message,reset)
   }
-  return {data,status,update}
+  async function logout(){
+    await queue.current
+    const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
+    if(response.ok)location.replace('/login')
+  }
+  function removeClient(id:string){
+    pending.current++
+    queue.current=queue.current.then(async()=>{
+      if(failed.current)return
+      const response=await fetch('/api/clients/'+encodeURIComponent(id),{method:'DELETE',headers:{'If-Match':String(version.current)}})
+      if(response.status===409){notify('У клиента есть сделки или показы. Удаление невозможно.');return}
+      if(!response.ok)throw new Error()
+      version.current++
+      current.current={...current.current,clients:current.current.clients.filter(c=>c.id!==id)}
+      setData(current.current)
+      notify('Клиент удалён')
+    }).catch(()=>{failed.current=true;setStatus('Обновите страницу для проверки удаления.')}).finally(()=>{pending.current--})
+  }
+  return {data,status,update,user,auth,logout,removeClient}
 }

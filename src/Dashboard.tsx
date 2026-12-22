@@ -109,10 +109,10 @@ export function Dashboard({remind,...workspace}: Workspace & {remind:()=>void}) 
         <h3>{project.name}</h3><p>{project.address}</p>
         <div className="unit-counts"><div><span><House/> Свободно</span><strong>{projectUnits.filter(unit=>unit.status==='Свободна').length}</strong></div><div><span><CircleCheck/> Продано</span><strong>{sold}</strong></div></div>
         <Progress label="Продано квартир" percent={projectUnits.length?Math.round(sold/projectUnits.length*100):0} color="linear-gradient(90deg,#00c950,#00bb83)"/>
-        <Progress label="Готовность строительства" percent={75} color="linear-gradient(90deg,#2879ff,#00bba9)"/>
+        <Progress label="Готовность строительства" percent={project.progress??0} color="linear-gradient(90deg,#2879ff,#00bba9)"/>
         <div className="project-total">Всего квартир<strong>{projectUnits.length}</strong></div>
       </section>}
     </div>
-    <Suspense fallback={<section className="panel chart" aria-label="Загрузка графика выручки"/>}><Revenue paid={paid} change={revenueChange}/></Suspense>
+    <Suspense fallback={<section className="panel chart" aria-label="Загрузка графика выручки"/>}><Revenue payments={data.payments} paid={paid} change={revenueChange}/></Suspense>
   </div>
 }

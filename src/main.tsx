@@ -1,17 +1,17 @@
 import { useCrm } from './useCrm'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Bell, Building2, Calendar, ChevronDown, ClipboardList, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Settings as SettingsIcon, UserRound, Users, X } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
 import { crmName, paymentStatuses, phoneKey, type Employee, type Task } from './data'
 import { Dashboard } from './Dashboard'
 import { Bookings, Clients, Deals, Missing, Payments, Properties, Reports, Settings, Tasks, Visits } from './pages'
-import { Avatar, Modal, optionsOf, value, type Editor } from './ui'
+import { Avatar, Modal, type Editor } from './ui'
 
 const navigation = [
-  {path:'/', label:'Главная', title:'Главная', subtitle:'Добро пожаловать, Айдана! Обзор отдела продаж', icon:LayoutDashboard},
+  {path:'/', label:'Главная', title:'Главная', subtitle:'Добро пожаловать! Обзор отдела продаж', icon:LayoutDashboard},
   {path:'/leads', label:'Заявки и сделки', title:'Заявки и сделки', subtitle:'Работа с обращениями и воронкой продаж', icon:Users},
   {path:'/properties', label:'Квартиры', title:'Квартиры', subtitle:'Каталог жилых комплексов застройщика', icon:Building2},
   {path:'/visits', label:'Показы', title:'Показы', subtitle:'Управление встречами на объектах', icon:MapPin},
@@ -26,7 +26,7 @@ type Page = typeof navigation[number]
 const managerPaths = ['/leads','/clients','/properties','/tasks']
 const supervisorPaths = [...managerPaths,'/reports','/bookings']
 function allowed(employee:Employee|undefined,path:string) {
-  if(!employee)return true
+  if(!employee||employee.role==='Владелец')return true
   const paths=employee.role==='Администратор'?['/settings']:employee.role==='Руководитель'?supervisorPaths:managerPaths
   return paths.includes(path)
 }
@@ -34,9 +34,9 @@ function Sidebar({open,close,employee}: {open:boolean;close:()=>void;employee?:E
   return <>
     {open&&<button className="mobile-overlay" aria-label="Закрыть меню" onClick={close}/>}
     <aside className={'sidebar'+(open?' is-open':'')}>
-      <Link to={employee?.role==='Администратор'?'/settings':employee?'/leads':'/'} className="brand" onClick={close}><Building2/><div><strong>{crmName}</strong><span>Отдел продаж</span></div></Link>
-      <nav aria-label="Основная навигация">{navigation.filter(item=>allowed(employee,item.path)).map(({path,label,title,icon:Icon})=><NavLink key={path} to={path} end={path==='/'} onClick={close} title={title}><Icon/><span>{employee?title:label}</span></NavLink>)}</nav>
-      <div className="sidebar-footer"><Avatar name={employee?.name??'Айдана Садыкова'} color="solid"/><div><strong>{employee?.name??'Айдана Садыкова'}</strong><small>{employee?.role??'Менеджер по продажам'}</small></div></div>
+      <Link to={employee?.role==='Администратор'?'/settings':employee?.role==='Владелец'?'/':'/leads'} className="brand" onClick={close}><Building2/><div><strong>{crmName}</strong><span>Отдел продаж</span></div></Link>
+      <nav aria-label="Основная навигация">{navigation.filter(item=>allowed(employee,item.path)).map(({path,label,title,icon:Icon})=><NavLink key={path} to={path} end={path==='/'} onClick={close} title={title}><Icon/><span>{employee?.role==='Владелец'?label:title}</span></NavLink>)}</nav>
+      <div className="sidebar-footer"><Avatar name={employee?.name??crmName} color="solid"/><div><strong>{employee?.name??crmName}</strong><small>{employee?.role??'Менеджер по продажам'}</small></div></div>
     </aside>
   </>
 }
@@ -48,33 +48,44 @@ function Header({page,openMenu,notificationCount,employee,switchMode}: {page:Pag
     <div className="header-title"><h1>{page?.title??crmName}</h1>{page&&<p>{page.subtitle}</p>}</div>
     <div className="header-actions">
       {open&&<button className="popover-dismiss" aria-label="Закрыть выпадающее меню" onClick={()=>setOpen(null)}/>}
-      {!employee&&<button className="icon-button notification" aria-label="Уведомления" aria-expanded={open==='alerts'} onClick={()=>toggle('alerts')}><Bell/>{notificationCount>0&&<i/>}</button>}
-      <button className="profile" aria-label={'Профиль '+(employee?.name??'Айдана Садыкова')} aria-expanded={open==='profile'} onClick={()=>toggle('profile')}><Avatar name={employee?.name??'Айдана Садыкова'}/><span><strong>{employee?.name??'Айдана Садыкова'}</strong><small>{employee?.role??'Менеджер'}</small></span><ChevronDown/></button>
+      {employee?.role==='Владелец'&&<button className="icon-button notification" aria-label="Уведомления" aria-expanded={open==='alerts'} onClick={()=>toggle('alerts')}><Bell/>{notificationCount>0&&<i/>}</button>}
+      <button className="profile" aria-label={'Профиль '+(employee?.name??crmName)} aria-expanded={open==='profile'} onClick={()=>toggle('profile')}><Avatar name={employee?.name??crmName}/><span><strong>{employee?.name??crmName}</strong><small>{employee?.role??'Менеджер'}</small></span><ChevronDown/></button>
       {open==='alerts'&&<div className="popover alerts"><strong>Уведомления</strong><Link to="/payments" onClick={()=>setOpen(null)}>Платежи к напоминанию: {notificationCount}</Link><Link to="/tasks" onClick={()=>setOpen(null)}>Открыть задачи</Link><Link to="/bookings" onClick={()=>setOpen(null)}>Посмотреть сроки брони</Link></div>}
-      {open==='profile'&&<div className="popover"><strong>{employee?.name??'Айдана Садыкова'}</strong><button onClick={()=>{setOpen(null);switchMode()}}>Сменить демо-роль</button>{!employee&&<><Link to="/settings" onClick={()=>setOpen(null)}>Настройки</Link><Link to="/login" onClick={()=>setOpen(null)}>Демо-вход</Link></>}</div>}
+      {open==='profile'&&<div className="popover"><strong>{employee?.name??crmName}</strong><button onClick={()=>{setOpen(null);switchMode()}}>Выйти</button></div>}
     </div>
   </header>
 }
-function Login() {
-  const navigate=useNavigate()
-  function enter(event:FormEvent<HTMLFormElement>){event.preventDefault();navigate('/')}
+function Login({setup}:{setup:boolean}) {
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function enter(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    const input=new FormData(event.currentTarget)
+    setBusy(true)
+    try{
+      const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:setup?'setup':'login',email:input.get('email'),password:input.get('password')})})
+      if(response.ok){window.location.replace(window.location.pathname==='/login'?'/':window.location.href);return}
+      setError(response.status===429?'Повторите через минуту.':setup?'Укажите отдельную почту владельца или обновите страницу.':'Проверьте почту, пароль и доступ.')
+    }catch{setError('Нет связи с сервером.')}
+    finally{setBusy(false)}
+  }
   return <main className="login-shell"><section className="panel login">
-    <div className="login-logo"><Building2/></div><h1>{crmName}</h1><p>Демонстрационный вход в CRM застройщика</p>
+    <div className="login-logo"><Building2/></div><h1>{crmName}</h1><p>{setup?'Создайте аккаунт владельца CRM':'Вход в CRM застройщика'}</p>
     <form onSubmit={enter}>
-      <label>Почта<input type="email" placeholder="Введите электронную почту" required/></label>
-      <label>Пароль<input type="password" placeholder="Введите любой демо-пароль" required/></label>
-      <button className="button primary">Войти</button>
-    </form><Link className="text-button" to="/">На главную</Link>
+      <label>Почта<input name="email" autoComplete="username" type="email" placeholder="Введите электронную почту" required/></label>
+      <label>Пароль<input name="password" type="password" minLength={setup?12:1} maxLength={256} autoComplete={setup?'new-password':'current-password'} placeholder={setup?'Минимум 12 символов':'Введите пароль'} required/></label>
+      {error&&<p className="form-error" role="alert">{error}</p>}
+      <button disabled={busy} className="button primary">{setup?'Создать аккаунт':'Войти'}</button>
+    </form>
   </section></main>
 }
 function App() {
   const [notice,setNotice]=useState('')
-  const {data,status,update}=useCrm(setNotice)
+  const {data,status,update,user:employee,auth,logout,removeClient}=useCrm(setNotice)
   const [editor,setEditor]=useState<{content:Editor;key:number}|null>(null)
 
   const [menu,setMenu]=useState(false)
-  const [employeeId,setEmployeeId]=useState('')
-  const employee=data.employees.find(row=>row.id===employeeId&&row.access==='Активен')
   const manager=employee?.role==='Менеджер'?employee.id:undefined
   const location=useLocation()
   const page=navigation.find(item=>item.path===location.pathname)
@@ -106,25 +117,18 @@ function App() {
     const deal=data.deals.find(row=>row.id===task.deal)
     if(deal)return {deal,clientName:data.clients.find(row=>row.id===deal.client)?.name??'—'}
   }
-  const workspace={data:scopedData,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
-  function switchMode(){
-    edit({title:'Демонстрационная роль',fields:[{name:'employee',label:'Режим',value:employee?.id??'all',options:[
-      {value:'all',label:'Полный обзор CRM'},...optionsOf(data.employees.filter(row=>row.access==='Активен').map(row=>({...row,name:row.name+' · '+row.role}))),
-    ]}],submit:'Переключить',save:form=>{
-      setMenu(false)
-      setEmployeeId(value(form,'employee'))
-    }})
-  }
+  const workspace={data:scopedData,removeClient:manager?undefined:removeClient,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
   const pending=data.payments.filter(item=>item.status===paymentStatuses[0]&&!item.reminded).length
-  function remind(){edit({title:'Отправить все напоминания',info:<p>Неоплаченных платежей без отметки: {pending}. Отправка имитируется в CRM.</p>,submit:'Подтвердить',save:()=>update(current=>({...current,payments:current.payments.map(item=>item.status===paymentStatuses[1]?item:{...item,reminded:true})}),'Демо-напоминания отмечены')})}
+  function remind(){edit({title:'Отправить все напоминания',info:<p>Неоплаченных платежей без отметки: {pending}. Будет сохранена отметка без внешней отправки.</p>,submit:'Подтвердить',save:()=>update(current=>({...current,payments:current.payments.map(item=>item.status===paymentStatuses[1]?item:{...item,reminded:true})}),'Напоминания отмечены')})}
 
-  if(location.pathname==='/login')return <Login/>
+  if(auth)return <Login setup={auth==='setup'}/>
+  if(employee&&location.pathname==='/login')return <Navigate to='/' replace/>
   if(status)return <main className="main-content"><p>{status}</p>{status!=="Загрузка CRM…"&&<button onClick={()=>window.location.reload()}>Обновить страницу</button>}</main>
   if(!allowed(employee,location.pathname))return <Navigate to={employee?.role==='Администратор'?'/settings':'/leads'} replace/>
   return <div className="layout">
     <Sidebar employee={employee} open={menu} close={()=>setMenu(false)}/>
     <div className="main">
-      <Header key={location.pathname} page={page} openMenu={()=>setMenu(true)} notificationCount={pending} employee={employee} switchMode={switchMode}/>
+      <Header key={location.pathname} page={page} openMenu={()=>setMenu(true)} notificationCount={pending} employee={employee} switchMode={logout}/>
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Dashboard {...workspace} remind={remind}/>}/>

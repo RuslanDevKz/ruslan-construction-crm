@@ -4,19 +4,19 @@ import { millions, monthDate, tenge, type Payment } from './data'
 import { PanelHeading } from './ui'
 
 const months = new Intl.DateTimeFormat('ru-KZ',{month:'short',timeZone:'UTC'})
-const targets = [48,50,52,54,57,75]
-export default function Revenue({paid,change}: {paid:Payment[];change?:number}) {
-  const data = targets.map((target,index)=>{
-    const date=monthDate(index-targets.length+1)
+
+export default function Revenue({payments,paid,change}: {payments:Payment[];paid:Payment[];change?:number}) {
+  const data = Array.from({length:6},(_,index)=>{
+    const date=monthDate(index-5)
     return {
       month:months.format(new Date(date+'T00:00Z')).replace(/\.$/,''),
       actual:paid.filter(payment=>payment.paidAt?.startsWith(date.slice(0,7))).reduce((total,payment)=>total+payment.amount,0),
-      target:target*1_000_000,
+      target:payments.filter(p=>p.date.startsWith(date.slice(0,7))).reduce((sum,p)=>sum+p.amount,0),
     }
   })
   const highest=Math.max(...data.map(point=>point.actual))
   const target=data[data.length-1].target
-  const upper=Math.ceil(Math.max(highest,target)/20_000_000)*20_000_000
+  const upper=Math.ceil(Math.max(1,highest,...data.map(p=>p.target))/20_000_000)*20_000_000
   const ticks=[0,upper/4,upper/2,upper*3/4,upper]
   const average=data.reduce((total,point)=>total+point.actual,0)/data.length
   return <section className="panel revenue">
