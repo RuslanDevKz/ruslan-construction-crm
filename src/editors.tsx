@@ -20,6 +20,23 @@ const staff = (data:Data,id?:string) => optionsOf(data.employees.filter(employee
 const ordinaryStages = stages.slice(0,3)
 export const taskStatuses = ['Открыта','Выполнена','Отменена']
 
+// Older records stored comments immediately after the corresponding form event.
+export function latestComment(deal:Deal){
+  for(let i=deal.history.length-1;i>=0;i--){
+    const entry=deal.history[i]
+    if(entry.comment)return entry.note
+    const previous=deal.history[i-1]
+    if(previous && !previous.comment && /^(Заявка создана( для существующего клиента)?$|Данные сделки обновлены$|Этап изменён: )/.test(previous.note)
+      && !/^(Данные сделки обновлены$|Этап изменён: |Бронь квартиры № |Бронь снята$|Отказ: |Подписан договор |Срок брони истёк$)/.test(entry.note))return entry.note
+  }
+}
+
+function DealHistory({deal}:{deal:Deal}){
+  return <ul className="interaction-log">{[...deal.history].reverse().map((item,index)=>
+    <li key={index}><time>{ruDate(item.at)}</time> · <span>{item.note}</span></li>
+  )}</ul>
+}
+
 export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
   const {data,edit,update} = workspace
   const client = existing ?? data.clients.find(row=>row.id===deal?.client)
@@ -28,7 +45,7 @@ export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
   edit({
     title:deal?'Карточка сделки':'Новая заявка',
     info:deal&&<><p className="record-note">{deal.stage}{unit&&' · Квартира № '+unit.number}{unit?.until&&' · Бронь до '+ruDate(unit.until)}{deal.contract&&' · Договор '+deal.contract+' от '+ruDate(deal.signed)}{deal.reason&&' · '+deal.reason}</p>
-      <details className="record-history"><summary>История сделки ({deal.history.length})</summary><ul>{[...deal.history].reverse().map((item,index)=><li key={index}>{ruDate(item.at)} · {item.note}</li>)}</ul></details></>,
+      <details className="record-history" open><summary>История сделки ({deal.history.length})</summary><DealHistory deal={deal}/></details></>,
     actions:deal&&<><button className="button secondary" onClick={()=>taskEditor(workspace,undefined,deal)}>Добавить задачу</button>
       {!deal.contract&&deal.stage!=='Отказ'&&(!workspace.manager||!unit)&&<button className="button secondary" onClick={()=>bookingEditor(workspace,deal)}>{unit?'Управлять бронью':'Забронировать'}</button>}
       {unit?.status==='В брони'&&<button className="button secondary" onClick={()=>contractEditor(workspace,deal)}>Договор</button>}
@@ -59,8 +76,8 @@ export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
       const person = client ?? duplicate ?? {id:uid(),name,phone:formatPhone(phone),email:'',manager:value(form,'manager'),contact:today()}
       const stage = locked?deal.stage:value(form,'stage') as Stage
       const note = value(form,'note')
-      const history = deal ? record(deal,deal.stage!==stage?'Этап изменён: '+stage:'Данные сделки обновлены') : [{at:astanaTime(),note:duplicate?'Заявка создана для существующего клиента':'Заявка создана'}]
-      if(note)history.push({at:astanaTime(),note})
+      const history:Deal['history'] = deal ? record(deal,deal.stage!==stage?'Этап изменён: '+stage:'Данные сделки обновлены') : [{at:astanaTime(),note:duplicate?'Заявка создана для существующего клиента':'Заявка создана'}]
+      if(note)history.push({at:astanaTime(),note,comment:true})
       const row:Deal = {...deal,id:deal?.id??uid(),client:person.id,project,stage,manager:value(form,'manager'),source:value(form,'source'),budget:numeric(form,'budget'),rooms:numeric(form,'rooms'),method:value(form,'method'),created:deal?.created??today(),history}
       update(current=>{
         const latest=deal&&current.deals.find(item=>item.id===deal.id)
@@ -83,7 +100,13 @@ export function clientEditor(workspace:Workspace, client?:Client) {
   const {data,edit,update}=workspace
   const deals = data.deals.filter(deal=>deal.client===client?.id&&!deal.archived)
   edit({title:client?'Карточка клиента':'Новый клиент',
-    info:client&&<details className="record-history"><summary>Сделки клиента ({deals.length})</summary><ul>{deals.map(deal=><li key={deal.id}><button className="text-button" onClick={()=>dealEditor(workspace,deal)}>{named(data.projects,deal.project)} · {deal.stage}</button></li>)}</ul></details>,
+    info:client&&<details className="record-history" open={deals.length>0}>
+      <summary>Сделки клиента ({deals.length})</summary>
+      {deals.map(deal=><div key={deal.id} className="client-interaction">
+        <button className="text-button" onClick={()=>dealEditor(workspace,deal)}>{named(data.projects,deal.project)} · {deal.stage} · {ruDate(deal.created)}</button>
+        <DealHistory deal={deal}/>
+      </div>)}
+    </details>,
     actions:client&&<><button className="button secondary" onClick={()=>dealEditor(workspace,undefined,client)}>Создать сделку</button>
       {workspace.removeClient&&<button className="button danger" onClick={()=>edit({title:'Удалить клиента?',info:<p>{client.name}</p>,submit:'Удалить',save:()=>workspace.removeClient?.(client.id)})}>Удалить</button>}</>,
     fields:[

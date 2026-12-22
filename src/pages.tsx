@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Building2, Check, ClipboardList, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { astanaTime, displayDate, paymentDetails, paymentStatuses, phoneKey, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
-import { bookingEditor, clientEditor, dealEditor, employeeEditor, named, paymentEditor, projectEditor, replace, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
+import { bookingEditor, clientEditor, dealEditor, employeeEditor, latestComment, named, paymentEditor, projectEditor, replace, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
 import { Badge, DataTable, Filter, ListPanel, optionsOf, Options, PanelHeading, Person, value } from './ui'
 
 const matches = (query:string,...parts:string[]) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase())
@@ -34,7 +34,7 @@ export function Deals(workspace:Workspace) {
     <Filter label="Все менеджеры" value={filter('manager')} onChange={change('manager')} options={optionsOf(data.employees)}/>
   </>}>
     <DataTable key={key+stage} rows={rows} edit={deal=>dealEditor(workspace,deal)} columns={[
-      {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={client?.name??'—'} detail={client?.phone}/></button>}},
+      {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);const comment=latestComment(row);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={client?.name??'—'} detail={client?.phone}/>{comment&&<small className="table-detail deal-comment" title={comment}>{comment}</small>}</button>}},
       {label:'Источник',render:row=>row.source},projectColumn(workspace),{label:'Этап',render:row=><Badge>{row.stage}</Badge>},staffColumn(workspace),
       {label:'Ближайшая задача',render:row=>{const task=data.tasks.filter(task=>task.deal===row.id&&task.status==='Открыта').sort((a,b)=>a.due.localeCompare(b.due))[0];return task?<button className="text-button" onClick={()=>taskEditor(workspace,task)}>{task.title}<small className="table-detail">{ruDate(task.due)}</small></button>:'—'}},
       {label:'Бронь до',render:row=>ruDate(data.units.find(unit=>unit.deal===row.id)?.until)},

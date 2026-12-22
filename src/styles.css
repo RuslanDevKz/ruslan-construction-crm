@@ -216,6 +216,12 @@ dialog::backdrop { background: #0d1c3c66; }
 .form-error { color: #b42318; margin: .9rem 0; }
 .record-note { color: var(--muted); }
 .record-history { background: #f6f8fb; padding: .8rem; margin: 1rem 0; border-radius: .8rem; }
+.record-history[open] { max-height: 16rem; overflow: auto; }
+.client-interaction { margin-top: .8rem; }
+.interaction-log li { overflow-wrap: anywhere; margin-bottom: .35rem; }
+.interaction-log time { color: var(--muted); }
+.interaction-log span { white-space: pre-wrap; }
+.deal-comment { max-width: 17rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .record-history summary { cursor: pointer; font-weight: 600; }
 .record-history ul { margin: .75rem 0 0; padding-left: 1.5rem; }
 .toast-region { position: fixed; z-index: 6; bottom: 1.25rem; right: 1.25rem; max-width: calc(100% - 2.5rem); }
