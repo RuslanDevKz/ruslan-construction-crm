@@ -1,4 +1,4 @@
-import { useCrm } from './useCrm'
+import { demoMode, useCrm } from './useCrm'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -117,7 +117,7 @@ function App() {
     const deal=data.deals.find(row=>row.id===task.deal)
     if(deal)return {deal,clientName:data.clients.find(row=>row.id===deal.client)?.name??'—'}
   }
-  const workspace={data:scopedData,removeClient:manager?undefined:removeClient,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
+  const workspace={demoMode,data:scopedData,removeClient:manager?undefined:removeClient,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
   const pending=data.payments.filter(item=>item.status===paymentStatuses[0]&&!item.reminded).length
   function remind(){edit({title:'Отправить все напоминания',info:<p>Неоплаченных платежей без отметки: {pending}. Будет сохранена отметка без внешней отправки.</p>,submit:'Подтвердить',save:()=>update(current=>({...current,payments:current.payments.map(item=>item.status===paymentStatuses[1]?item:{...item,reminded:true})}),'Напоминания отмечены')})}
 
@@ -149,5 +149,5 @@ function App() {
     <div className="toast-region" role="status">{notice&&<div className="toast">{notice}<button className="icon-button" aria-label="Закрыть сообщение" onClick={()=>setNotice('')}><X size={16}/></button></div>}</div>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>)
+createRoot(document.getElementById('root')!).render(<BrowserRouter basename={demoMode?'/demo':'/'}><App/></BrowserRouter>)
 

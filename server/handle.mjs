@@ -1,3 +1,4 @@
+import { demo } from './demo.mjs'
 import { login, identity, visible, merge, changeUsers } from './auth.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { Client, RequestError } from './Client.mjs'
@@ -25,9 +26,10 @@ export default async function handle(req, res, local, path) {
     client ??= new MongoClient(process.env.MONGODB_URI.trim(), {serverSelectionTimeoutMS: 6000, maxPoolSize: 5})
     const match = /^\/clients(?:\/([\w-]+))?\/?$/.exec(path)
     if (path==='/auth' && req.method!=='POST') return send(405,{})
-    if (!match && path!=='/crm' && path!=='/auth') return send(404,{})
+    if (!match && path!=='/demo' && path!=='/crm' && path!=='/auth') return send(404,{})
     const method = req.method
-    if (path!=='/auth' && !(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','PUT']).includes(method)) {
+    if (path==='/demo' && !['GET','POST','PUT'].includes(method)) return send(405,{})
+    if (path!=='/demo' && path!=='/auth' && !(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','PUT']).includes(method)) {
       return send(405,{})
     }
     let body
@@ -45,6 +47,7 @@ export default async function handle(req, res, local, path) {
       }
     }
     const db = client.db()
+    if (path==='/demo') return send(...await demo(db.collection('public_demos'),req,res,body,local,valid))
     if (path==='/auth') return send(...await login(db,req,res,body,local))
     const primary = db.collection('workspaces')
     const result = await client.withSession(session=>session.withTransaction(async()=>{

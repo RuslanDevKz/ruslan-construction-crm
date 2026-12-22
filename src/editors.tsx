@@ -2,6 +2,7 @@ import { astanaTime, expireBookings, formatPhone, paymentDetails, paymentStatuse
 import { numeric, optionsOf, value, type Editor } from './ui'
 
 export type Workspace = {
+  demoMode?:boolean
   data: Data
   update: (change: (data: Data)=>Data, message?: string,reset?:{id:string;password:string})=>void
   edit: (editor: Editor)=>void
@@ -237,7 +238,7 @@ export function employeeEditor(workspace:Workspace, employee?:Employee) {
   const {data,edit,update}=workspace
   edit({title:employee?'Сотрудник':'Новый сотрудник',fields:[
     {name:'name',label:'Имя',value:employee?.name},{name:'email',label:'Почта',type:'email',value:employee?.email},
-    {name:'password',label:employee?'Новый пароль (оставьте пустым без смены)':'Пароль',type:'password',optional:!!employee,placeholder:'Минимум 12 символов'},
+    ...(workspace.demoMode?[]:[{name:'password',label:employee?'Новый пароль (оставьте пустым без смены)':'Пароль',type:'password',optional:!!employee,placeholder:'Минимум 12 символов'}]),
     {name:'role',label:'Роль',options:roles,value:employee?.role},{name:'access',label:'Доступ',options:['Активен','Отключён'],value:employee?.access??'Активен'},
   ],save:form=>{
     const name=value(form,'name'),email=value(form,'email').toLowerCase()

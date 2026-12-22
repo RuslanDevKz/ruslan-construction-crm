@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { expireBookings, type Employee, type Data } from './data'
 
+export const demoMode=/^\/demo(?:\/|$)/.test(window.location.pathname)
+const endpoint=demoMode?'/api/demo':'/api/crm'
 const initialData:Data={clients:[],employees:[],projects:[],deals:[],units:[],visits:[],tasks:[],payments:[]}
 export function useCrm(notify:(message:string)=>void) {
   const [user,setUser]=useState<Employee>()
@@ -20,9 +22,9 @@ export function useCrm(notify:(message:string)=>void) {
     setData(next)
     queue.current = queue.current.then(async()=>{
       if (failed.current) return
-      const response = await fetch('/api/crm',{
+      const response = await fetch(endpoint,{
         method:'PUT',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({version:version.current,data:next,reset})
+        body:JSON.stringify({version:version.current,data:next,reset:demoMode?undefined:reset})
       })
       if(response.status===401){failed.current=true;setAuth('login');return}
       if (response.status===409) {
@@ -44,7 +46,7 @@ export function useCrm(notify:(message:string)=>void) {
     let userRole=''
     async function load(){
       try {
-        const response=await fetch('/api/crm',{signal:controller.signal})
+        const response=await fetch(endpoint,{signal:controller.signal})
         if(response.status===401){setAuth((await response.json()).setup?'setup':'login');return}
         if (!response.ok) throw new Error()
         const doc=await response.json()
@@ -61,7 +63,7 @@ export function useCrm(notify:(message:string)=>void) {
       }
     }
     function checkBookings(){
-      if (!version.current || failed.current || !current.current.employees.length) return
+      if ((!version.current&&!demoMode) || failed.current || !current.current.employees.length) return
       const next=expireBookings(current.current,undefined,userRole==='Менеджер')
       if (next!==current.current) save(next)
     }
@@ -77,10 +79,19 @@ export function useCrm(notify:(message:string)=>void) {
   }
   async function logout(){
     await queue.current
-    const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
+    const response=await fetch(demoMode?endpoint:'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
     if(response.ok)location.replace('/login')
   }
   function removeClient(id:string){
+    if(demoMode){
+      const data=current.current
+      if([...data.deals,...data.visits].some(row=>row.client===id)){
+        notify('У клиента есть сделки или показы. Удаление невозможно.')
+        return
+      }
+      save({...data,clients:data.clients.filter(c=>c.id!==id)},'Клиент удалён')
+      return
+    }
     pending.current++
     queue.current=queue.current.then(async()=>{
       if(failed.current)return
