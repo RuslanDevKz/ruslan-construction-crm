@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Client } from './Client.mjs'
 
-const sites = new Set(['https://ruslan-construction.vercel.app','https://ruslandevkz.github.io'])
+const sites = new Set(['https://ruslan-construction.vercel.app','https://ruslandevkz.github.io','https://helpful-sorbet-955eee.netlify.app'])
 const projects = ['ЖК Astana City','Северный парк','Резиденция на холме','Квартал у реки']
 const services = new Map([
   ['consult','Консультация по выбору квартиры'],['tour','Экскурсия по жилому комплексу'],
@@ -105,3 +105,4 @@ export async function intake(client,req,res,send,local){
     }
   }
 }
+
