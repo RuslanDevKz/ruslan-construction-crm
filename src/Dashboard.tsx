@@ -58,7 +58,7 @@ export function Dashboard({remind,...workspace}: Workspace & {remind:()=>void}) 
     </div>
     <Suspense fallback={null}><Overview deals={activeDeals}/></Suspense>
     <section className="panel pipeline">
-      <PanelHeading title="Сделки по этапам" aside={<Link className="text-button" to="/kanban">Канбан →</Link>}/>
+      <PanelHeading title="Сделки по этапам" aside={<Link className="text-button" to="/leads">Доска сделок →</Link>}/>
       <div className="stages">{pipeline.map(({stage,color,limit})=>{
         const rows=activeDeals.filter(deal=>deal.stage===stage)
         return <div key={stage} className="stage">

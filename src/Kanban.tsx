@@ -1,9 +1,9 @@
 import {useRef, useState} from 'react'
 import {DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors} from '@dnd-kit/core'
-import {Building2, CalendarDays, ChevronLeft, ChevronRight, ChevronDown, Plus, Search} from 'lucide-react'
-import {astanaTime, phoneKey, ruDate, stages, tenge, type Deal, type Stage} from './data'
+import {Building2, CalendarDays, ChevronLeft, ChevronRight, ChevronDown} from 'lucide-react'
+import {astanaTime, ruDate, stages, tenge, type Deal, type Stage} from './data'
 import {bookingEditor, contractEditor, dealEditor, named, refuseEditor, type Workspace} from './editors'
-import {Avatar, Filter, optionsOf} from './ui'
+import {Avatar} from './ui'
 
 type BoardProps=Workspace & {notify:(message:string)=>void}
 type Move=(deal:Deal,stage:Stage)=>void
@@ -67,33 +67,14 @@ function Lane({stage,rows,w,move}:{stage:Stage;rows:Deal[];w:Workspace;move:Move
   </section>
 }
 
-export function Kanban(w:BoardProps){
-  const [query,search]=useState('')
-  const [manager,assign]=useState('')
-  const [project,choose]=useState('')
+export function Kanban({rows,...w}:BoardProps & {rows:Deal[]}){
   const [active,drag]=useState<string>()
   const board=useRef<HTMLDivElement>(null)
   const sensors=useSensors(useSensor(MouseSensor,{activationConstraint:{distance:6}}),useSensor(TouchSensor,{activationConstraint:{delay:220,tolerance:7}}))
-  const term=query.trim().toLowerCase()
-  const digits=phoneKey(term)
-  const rows=w.data.deals.filter(d=>{
-    if(d.archived||(manager&&d.manager!==manager)||(project&&d.project!==project))return false
-    if(!term)return true
-    const c=w.data.clients.find(row=>row.id===d.client)
-    const unit=w.data.units.find(u=>u.deal===d.id)
-    return [c?.name,named(w.data.projects,d.project),unit?.number,d.contract].some(s=>s?.toLowerCase().includes(term))||
-      (!!digits&&!!c&&phoneKey(c.phone).includes(digits))
-  })
   const moving=rows.find(d=>d.id===active)
   const move:Move=(d,s)=>moveDeal(w,d,s)
   const scroll=(dir:number)=>board.current?.scrollBy({left:dir*((board.current.firstElementChild?.clientWidth??280)+14),behavior:'smooth'})
   return <div className="kanban">
-    <div className="toolbar board-tools">
-      <label className="search"><Search size={17}/><input type="search" placeholder="Имя, телефон, квартира" aria-label="Поиск сделок" value={query} onChange={e=>search(e.target.value)}/></label>
-      {!w.manager&&<Filter label="Все менеджеры" options={optionsOf(w.data.employees)} value={manager} onChange={assign}/>}
-      <Filter label="Все ЖК" options={optionsOf(w.data.projects)} value={project} onChange={choose}/>
-      <button className="button primary" onClick={()=>dealEditor(w)}><Plus size={17}/>Новая заявка</button>
-    </div>
     <div className="board-caption"><strong>Сделок · {rows.length}</strong><small>Удерживайте карточку для переноса</small>
       <button className="icon-button" aria-label="Назад по доске" onClick={()=>scroll(-1)}><ChevronLeft/></button>
       <button className="icon-button" aria-label="Вперёд по доске" onClick={()=>scroll(1)}><ChevronRight/></button>

@@ -97,6 +97,14 @@ dialog::backdrop {background:#21184e52;backdrop-filter:blur(3px)}
 .login .button {margin-top:6px}
 
 /* Sales board */
+.deal-views {display:flex;width:fit-content;gap:4px;padding:4px;margin-bottom:16px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.deal-views a {display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.deal-views a:hover {background:var(--soft);color:var(--blue)}
+.deal-views a[aria-current] {background:var(--blue);color:white}
+@media(max-width:580px){
+  .deal-views {width:100%;margin-bottom:12px}
+  .deal-views a {flex:1 0 auto;padding:10px 6px}
+}
 .board-tools {margin:0}
 .board-tools .search {flex:1 1 210px;max-width:430px}
 .board-tools input {width:100%}
@@ -105,7 +113,7 @@ dialog::backdrop {background:#21184e52;backdrop-filter:blur(3px)}
 .board-caption {margin:14px 0;gap:8px}
 .board-caption small {margin-right:auto}
 .board-caption button {background:white;border:1px solid var(--line);width:34px;height:34px}
-.board {display:flex;gap:14px;overflow:auto;max-height:max(420px,calc(100dvh - 215px));padding-bottom:12px;scrollbar-color:#bcaef8 transparent;isolation:isolate}
+.board {display:flex;gap:14px;overflow:auto;max-height:max(420px,calc(100dvh - 277px));padding-bottom:12px;scrollbar-color:#bcaef8 transparent;isolation:isolate}
 .lane {flex:0 0 clamp(262px,calc((100% - 42px)/4),350px);min-height:clamp(340px,64dvh,940px);background:#eeedf6;border-radius:15px;padding:0 10px 10px;border:1px solid transparent}
 .lane.over {border-color:var(--blue);background:var(--soft)}
 .lane h2 {position:sticky;top:0;z-index:1;gap:9px;font-size:14px;letter-spacing:-.015em;background:inherit;padding:14px 4px;border-radius:14px}
@@ -165,7 +173,7 @@ dialog::backdrop {background:#21184e52;backdrop-filter:blur(3px)}
   .board-tools .search,.board-tools .primary {grid-column:1/-1;width:100%}
   .board-caption strong {white-space:nowrap;font-size:12px}
   .board-caption {gap:5px}
-  .board {max-height:max(380px,calc(100dvh - 284px))}
+  .board {max-height:max(380px,calc(100dvh - 344px))}
   .login-shell {padding:12px;grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){* {transition:none!important}}

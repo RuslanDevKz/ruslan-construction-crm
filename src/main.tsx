@@ -2,11 +2,10 @@ import { demoMode, useCrm } from './useCrm'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Bell, BriefcaseBusiness, Building2, Calendar, ChevronDown, ClipboardList, Columns3, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Search, Settings as SettingsIcon, Users, X } from 'lucide-react'
+import { Bell, BriefcaseBusiness, Building2, Calendar, ChevronDown, ClipboardList, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Search, Settings as SettingsIcon, Users, X } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
 import './theme.css'
-import {Kanban} from './Kanban'
 import {clientEditor,dealEditor,unitEditor,named,type Workspace} from './editors'
 import { company, crmName, paymentStatuses, phoneKey, type Employee, type Task } from './data'
 import { Dashboard } from './Dashboard'
@@ -16,7 +15,6 @@ import { Avatar, Modal, type Editor } from './ui'
 const navigation = [
   {path:'/', label:'Обзор', title:'Обзор CRM', subtitle:'Добро пожаловать! Обзор отдела продаж', icon:LayoutDashboard},
   {path:'/leads', label:'Заявки и сделки', title:'Заявки и сделки', subtitle:'Работа с обращениями и воронкой продаж', icon:BriefcaseBusiness},
-  {path:'/kanban', label:'Канбан', title:'Канбан', subtitle:'Сделки по этапам продаж', icon:Columns3},
   {path:'/clients', label:'Клиенты', title:'Клиенты', subtitle:'Контакты клиентов и история сделок', icon:Users},
   {path:'/properties', label:'Квартиры', title:'Квартиры', subtitle:'Каталог жилых комплексов застройщика', icon:Building2},
   {path:'/visits', label:'Показы', title:'Показы', subtitle:'Управление встречами на объектах', icon:MapPin},
@@ -27,7 +25,7 @@ const navigation = [
   {path:'/settings', label:'Настройки', title:'Настройки', subtitle:'Сотрудники и справочники CRM', icon:SettingsIcon},
 ]
 type Page = typeof navigation[number]
-const managerPaths = ['/leads','/kanban','/clients','/properties','/tasks']
+const managerPaths = ['/leads','/clients','/properties','/tasks']
 const supervisorPaths = [...managerPaths,'/reports','/bookings']
 function allowed(employee:Employee|undefined,path:string) {
   if(!employee||employee.role==='Владелец')return true
@@ -159,8 +157,8 @@ function App() {
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Dashboard {...workspace} remind={remind}/>}/>
-          <Route path="/leads" element={<Deals {...workspace}/>}/>
-          <Route path="/kanban" element={<Kanban {...workspace} notify={setNotice}/>}/>
+          <Route path="/leads" element={<Deals {...workspace} notify={setNotice}/>}/>
+          <Route path="/kanban" element={<Navigate to="/leads" replace/>}/>
           <Route path="/clients" element={<Clients {...workspace}/>}/>
           <Route path="/properties" element={<Properties {...workspace}/>}/>
           <Route path="/visits" element={<Visits {...workspace}/>}/>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Building2, Check, ClipboardList, Users } from 'lucide-react'
+import { Building2, Check, ClipboardList, Columns3, List, Plus, Search, Users } from 'lucide-react'
+import { Kanban } from './Kanban'
 import { Link, useSearchParams } from 'react-router-dom'
 import { astanaTime, displayDate, paymentDetails, paymentStatuses, phoneKey, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
 import { bookingEditor, clientEditor, dealEditor, employeeEditor, latestComment, named, paymentEditor, projectEditor, replace, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
@@ -17,29 +18,53 @@ function useQuery() {
 const projectColumn = (workspace:Workspace) => ({label:'ЖК',render:(row:{project:string})=>named(workspace.data.projects,row.project)})
 const staffColumn = (workspace:Workspace) => ({label:'Ответственный',render:(row:{manager:string})=>named(workspace.data.employees,row.manager)})
 
-export function Deals(workspace:Workspace) {
+export function Deals({notify,...workspace}:Workspace & {notify:(message:string)=>void}) {
   const {data}=workspace
   const [params,setParams]=useSearchParams()
   const stageIndex=params.get('stage')
   const stage=stageIndex===null?'':(['Новая заявка','Связались','Подбор','Бронь'][Number(stageIndex)]??(stages.includes(stageIndex as Deal['stage'])?stageIndex:''))
   const {query,setQuery,filter,change,key}=useQuery()
+  // Existing dashboard links with a stage open the filtered table.
+  const list=params.get('view')==='list'||!!stage
   const rows=data.deals.filter(row=>{
+    if(row.archived)return false
+    if(filter('project')&&row.project!==filter('project'))return false
+    if(filter('manager')&&row.manager!==filter('manager'))return false
+    if(list&&stage&&row.stage!==stage)return false
+    if(list&&filter('source')&&row.source!==filter('source'))return false
+    if(!query.trim())return true
     const client=data.clients.find(person=>person.id===row.client)
-    return !row.archived&&matchesPerson(query,client?.name??'',client?.phone??'')&&(!stage||row.stage===stage)&&(!filter('project')||row.project===filter('project'))&&(!filter('source')||row.source===filter('source'))&&(!filter('manager')||row.manager===filter('manager'))
+    const unit=data.units.find(u=>u.deal===row.id)
+    return matchesPerson(query,client?.name??'',client?.phone??'')||
+      matches(query,named(data.projects,row.project),unit?.number??'',row.contract??'')
   })
-  return <ListPanel title="Все сделки" subtitle="Заявки, этапы продаж и следующие действия" add={()=>dealEditor(workspace)} addLabel="Новая заявка" query={query} onSearch={setQuery} placeholder="Имя или телефон" filters={<>
-    <Filter label="Все этапы" value={stage} onChange={stage=>setParams(stage?{stage}:{})} options={[...stages]}/>
-    <Filter label="Все ЖК" value={filter('project')} onChange={change('project')} options={optionsOf(data.projects)}/>
-    <Filter label="Все источники" value={filter('source')} onChange={change('source')} options={sources}/>
-    <Filter label="Все менеджеры" value={filter('manager')} onChange={change('manager')} options={optionsOf(data.employees)}/>
-  </>}>
-    <DataTable key={key+stage} rows={rows} edit={deal=>dealEditor(workspace,deal)} columns={[
-      {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);const comment=latestComment(row);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={client?.name??'—'} detail={client?.phone}/>{comment&&<small className="table-detail deal-comment" title={comment}>{comment}</small>}</button>}},
-      {label:'Источник',render:row=>row.source},projectColumn(workspace),{label:'Этап',render:row=><Badge>{row.stage}</Badge>},staffColumn(workspace),
-      {label:'Ближайшая задача',render:row=>{const task=data.tasks.filter(task=>task.deal===row.id&&task.status==='Открыта').sort((a,b)=>a.due.localeCompare(b.due))[0];return task?<button className="text-button" onClick={()=>taskEditor(workspace,task)}>{task.title}<small className="table-detail">{ruDate(task.due)}</small></button>:'—'}},
-      {label:'Бронь до',render:row=>ruDate(data.units.find(unit=>unit.deal===row.id)?.until)},
-    ]}/>
-  </ListPanel>
+  return <>
+    <nav className="deal-views" aria-label="Отображение сделок">
+      <Link to="/leads" aria-current={!list?'page':undefined}><Columns3 size={17}/>Доска сделок</Link>
+      <Link to={list?'?'+params.toString():'?view=list'} aria-current={list?'page':undefined}><List size={18}/>Список</Link>
+    </nav>
+    {!list?<div>
+      <div className="toolbar board-tools">
+        <label className="search"><Search size={17}/><input type="search" placeholder="Имя, телефон, квартира" aria-label="Поиск сделок" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+        {!workspace.manager&&<Filter label="Все менеджеры" options={optionsOf(data.employees)} value={filter('manager')} onChange={change('manager')}/>}
+        <Filter label="Все ЖК" options={optionsOf(data.projects)} value={filter('project')} onChange={change('project')}/>
+        <button className="button primary" onClick={()=>dealEditor(workspace)}><Plus size={17}/>Новая заявка</button>
+      </div>
+      <Kanban {...workspace} rows={rows} notify={notify}/>
+    </div>:<ListPanel title="Все сделки" subtitle="Заявки, этапы продаж и следующие действия" add={()=>dealEditor(workspace)} addLabel="Новая заявка" query={query} onSearch={setQuery} placeholder="Имя или телефон" filters={<>
+      <Filter label="Все этапы" value={stage} onChange={stage=>setParams(stage?{view:'list',stage}:{view:'list'})} options={[...stages]}/>
+      <Filter label="Все ЖК" value={filter('project')} onChange={change('project')} options={optionsOf(data.projects)}/>
+      <Filter label="Все источники" value={filter('source')} onChange={change('source')} options={sources}/>
+      <Filter label="Все менеджеры" value={filter('manager')} onChange={change('manager')} options={optionsOf(data.employees)}/>
+    </>}>
+      <DataTable key={key+stage} rows={rows} edit={deal=>dealEditor(workspace,deal)} columns={[
+        {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);const comment=latestComment(row);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={client?.name??'—'} detail={client?.phone}/>{comment&&<small className="table-detail deal-comment" title={comment}>{comment}</small>}</button>}},
+        {label:'Источник',render:row=>row.source},projectColumn(workspace),{label:'Этап',render:row=><Badge>{row.stage}</Badge>},staffColumn(workspace),
+        {label:'Ближайшая задача',render:row=>{const task=data.tasks.filter(task=>task.deal===row.id&&task.status==='Открыта').sort((a,b)=>a.due.localeCompare(b.due))[0];return task?<button className="text-button" onClick={()=>taskEditor(workspace,task)}>{task.title}<small className="table-detail">{ruDate(task.due)}</small></button>:'—'}},
+        {label:'Бронь до',render:row=>ruDate(data.units.find(unit=>unit.deal===row.id)?.until)},
+      ]}/>
+    </ListPanel>}
+  </>
 }
 
 export function Clients(workspace:Workspace) {
