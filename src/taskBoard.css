@@ -1,0 +1,39 @@
+.task-page {grid-template-columns:minmax(0,1fr)}
+.task-page .deal-views {margin-bottom:0}
+.task-workspace {min-width:0}
+.task-page .toolbar input[type=date] {color:var(--ink);min-width:142px;width:154px}
+.task-page .board-tools .search {max-width:none}
+@media(min-width:581px) and (max-width:1100px){
+  .task-workspace .board-tools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .task-workspace .board-tools .search {grid-column:1/3;grid-row:1}
+  .task-workspace .board-tools .primary {grid-column:3;grid-row:1;width:100%}
+  .task-workspace .board-tools input[type=date] {width:100%}
+}
+.task-board .lane,.task-card.floating {--accent:#63647a;--tint:#f1f1f7}
+.task-board [data-period="Просроченные"],.task-card[data-period="Просроченные"] {--accent:#c33346;--tint:#ffe9ee}
+.task-board [data-period="Сегодня"],.task-card[data-period="Сегодня"] {--accent:#bc5804;--tint:#fff1e1}
+.task-board [data-period="Завтра"],.task-card[data-period="Завтра"] {--accent:#6540ef;--tint:#eee9ff}
+.task-board [data-period="Послезавтра"],.task-card[data-period="Послезавтра"] {--accent:#8040c4;--tint:#f5eaff}
+.task-board [data-period="Ближайшие 7 дней"],.task-card[data-period="Ближайшие 7 дней"] {--accent:#2668bb;--tint:#e5f1ff}
+.task-board [data-period="Выполненные"],.task-card[data-period="Выполненные"] {--accent:#087750;--tint:#dff7ed}
+.task-board .lane.over {border-color:var(--accent);background:var(--tint)}
+.task-board .lane h2 span {background:var(--tint);min-width:25px;text-align:center}
+.task-card .card-open {padding:14px;gap:8px;cursor:grab;line-height:1.35}
+[data-period="Отменённые"] .task-card .card-open {cursor:pointer}
+.task-card .card-open>strong {padding-right:28px;line-height:1.45;min-height:24px;font-size:14px}
+.task-card .card-open>span {display:flex;align-items:center;gap:7px;font-size:12px;color:#55516d}
+.task-card .card-open>span svg {width:15px;height:15px;color:#827d9c}
+.task-card .card-open .task-time,.task-card .task-time svg.lucide {color:var(--accent);font-weight:580}
+.task-card .task-bottom {margin-top:3px;border-top:1px solid var(--line);padding-top:10px}
+.task-card .avatar {width:24px;height:24px;font-size:10px}
+.task-bottom span:nth-child(2) {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-bottom small {margin-left:auto;font-size:11px;color:var(--accent);background:var(--tint);padding:4px 8px;border-radius:7px;font-weight:600}
+.task-check {position:absolute;right:8px;top:9px;width:30px;height:30px;border:1px solid #dcd5fd;border-radius:9px;background:#f8f6ff;color:var(--blue);display:grid;place-items:center}
+.task-check:hover,.task-check:focus-visible {border-color:#087750;color:white;background:#087750}
+@media(max-width:580px){
+  .task-page .toolbar input[type=date] {min-width:0;width:100%;grid-column:1/-1}
+  .task-page .toolbar select:only-of-type {grid-column:1/-1}
+  .task-page .board-caption small {font-size:10px}
+  .task-board {max-height:max(340px,calc(100dvh - 405px))}
+  .task-check {height:34px;width:34px}
+}

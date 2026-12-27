@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Building2, Check, ClipboardList, Columns3, List, Plus, Search, Users } from 'lucide-react'
+import { TaskBoard, completeTask, useTaskClock } from './TaskBoard'
+import { taskLane } from './taskSchedule'
 import { Kanban } from './Kanban'
 import { Link, useSearchParams } from 'react-router-dom'
-import { astanaTime, displayDate, paymentDetails, paymentStatuses, phoneKey, receivedDate, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
-import { bookingEditor, clientEditor, dealEditor, employeeEditor, latestComment, named, paymentEditor, projectEditor, replace, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
+import { displayDate, paymentDetails, paymentStatuses, phoneKey, receivedDate, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
+import { bookingEditor, clientEditor, dealEditor, employeeEditor, latestComment, named, paymentEditor, projectEditor, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
 import { Badge, DataTable, Filter, ListPanel, optionsOf, Options, PanelHeading, Person, value } from './ui'
 
 const matches = (query:string,...parts:string[]) => parts.join(' ').toLowerCase().includes(query.trim().toLowerCase())
@@ -118,22 +120,44 @@ export function Bookings(workspace:Workspace) {
   </ListPanel>
 }
 
-export function Tasks(workspace:Workspace) {
-  const {data,update}=workspace
+export function Tasks({notify,...workspace}:Workspace & {notify:(text:string)=>void}) {
+  const {data}=workspace
+  const [params]=useSearchParams()
+  const list=params.get('view')==='list'
+  const now=useTaskClock()
   const {query,setQuery,filter,change,key}=useQuery()
   const client=(row:Task)=>workspace.dealForTask(row)?.clientName??'—'
-  const overdue=(row:Task)=>row.status==='Открыта'&&row.due<astanaTime()
-  const rows=data.tasks.filter(row=>matches(query,row.title,client(row))&&(!filter('status')||(filter('status')==='Просрочена'?overdue(row):row.status===filter('status')))&&(!filter('date')||row.due.startsWith(filter('date')))).sort((a,b)=>a.due.localeCompare(b.due))
+  const overdue=(row:Task)=>taskLane(row,now)==='Просроченные'
+  const rows=data.tasks.filter(row=>
+    matches(query,row.title,client(row))&&
+    (!filter('manager')||row.manager===filter('manager'))&&
+    (!filter('status')||(filter('status')==='Просрочена'?overdue(row):row.status===filter('status')))&&
+    (!filter('date')||row.due?.startsWith(filter('date')))
+  ).sort((a,b)=>(a.due||'').localeCompare(b.due||''))
   const bookingAlerts=data.units.filter(unit=>unit.status==='В брони'&&unit.until&&Date.parse(unit.until+'+05:00')<=Date.now()+48*3600000)
     .flatMap(unit=>{
       const deal=data.deals.find(row=>row.id===unit.deal&&!row.archived)
       return deal?[{unit,deal}]:[]
     }).sort((a,b)=>(a.unit.until??'').localeCompare(b.unit.until??''))
-  return <div className="page-stack"><ListPanel title="Список задач" subtitle="Звонки, встречи и сроки по времени Астаны" add={()=>taskEditor(workspace)} addLabel="Добавить задачу" query={query} onSearch={setQuery} placeholder="Задача или клиент" filters={<>
+  const filters=<>
+    {!workspace.manager&&<Filter label="Все менеджеры" value={filter('manager')} onChange={change('manager')} options={optionsOf(data.employees)}/>}
     <Filter label="Все статусы" value={filter('status')} onChange={change('status')} options={[...taskStatuses,'Просрочена']}/>
     <input type="date" aria-label="Срок задачи" value={filter('date')} onChange={event=>change('date')(event.target.value)}/>
-  </>}>
-    <DataTable key={key} rows={rows} edit={row=>taskEditor(workspace,row)} actions={row=>row.status==='Открыта'&&<button className="icon-button done" aria-label="Выполнено" title="Выполнено" onClick={()=>update(current=>({...current,tasks:replace(current.tasks,{...row,status:'Выполнена'})}),'Задача выполнена')}><Check size={18}/></button>} columns={[
+  </>
+  return <div className="page-stack task-page">
+    <nav className="deal-views" aria-label="Отображение задач">
+      <Link to="/tasks" aria-current={!list?'page':undefined}><Columns3 size={17}/>Доска задач</Link>
+      <Link to="?view=list" aria-current={list?'page':undefined}><List size={18}/>Список</Link>
+    </nav>
+    {!list?<div className="task-workspace">
+      <div className="toolbar board-tools">
+        <label className="search"><Search size={17}/><input type="search" placeholder="Задача или клиент" aria-label="Задача или клиент" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+        {filters}
+        <button className="button primary" onClick={()=>taskEditor(workspace)}><Plus size={17}/>Добавить задачу</button>
+      </div>
+      <TaskBoard workspace={workspace} rows={rows} now={now} notify={notify}/>
+    </div>:<ListPanel title="Список задач" subtitle="Звонки, встречи и сроки по времени Астаны" add={()=>taskEditor(workspace)} addLabel="Добавить задачу" query={query} onSearch={setQuery} placeholder="Задача или клиент" filters={filters}>
+    <DataTable key={key} rows={rows} edit={row=>taskEditor(workspace,row)} actions={row=>row.status==='Открыта'&&<button className="icon-button done" aria-label="Выполнено" title="Выполнено" onClick={()=>completeTask(workspace,row)}><Check size={18}/></button>} columns={[
       {label:'Действие',render:row=><button className="text-button" onClick={()=>taskEditor(workspace,row)}>{row.title}</button>},
       {label:'Клиент',render:client},{label:'Сделка',render:row=>{
         const deal=workspace.dealForTask(row)?.deal
@@ -143,7 +167,7 @@ export function Tasks(workspace:Workspace) {
       }},
       {label:'Срок',render:row=>ruDate(row.due)},staffColumn(workspace),{label:'Статус',render:row=><Badge>{overdue(row)?'Просрочена':row.status}</Badge>},
     ]}/>
-  </ListPanel>
+  </ListPanel>}
   {bookingAlerts.length>0&&<ListPanel title="Брони истекают" subtitle="Ближайшие 48 часов"><DataTable rows={bookingAlerts.map(item=>({...item,id:item.unit.id}))} columns={[
     {label:'Квартира',render:row=><button className="text-button" onClick={()=>dealEditor(workspace,row.deal)}>№ {row.unit.number}</button>},
     {label:'Клиент',render:row=>named(data.clients,row.deal.client)},

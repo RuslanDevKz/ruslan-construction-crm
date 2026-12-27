@@ -164,7 +164,7 @@ function App() {
           <Route path="/visits" element={<Visits {...workspace}/>}/>
           <Route path="/bookings" element={<Bookings {...workspace}/>}/>
           <Route path="/payments" element={<Payments {...workspace}/>}/>
-          <Route path="/tasks" element={<Tasks {...workspace}/>}/>
+          <Route path="/tasks" element={<Tasks {...workspace} notify={setNotice}/>}/>
           <Route path="/reports" element={<Reports {...workspace}/>}/>
           <Route path="/settings" element={<Settings {...workspace}/>}/>
           <Route path="*" element={<Missing/>}/>
