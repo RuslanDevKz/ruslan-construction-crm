@@ -15,7 +15,7 @@ export function useCrm(notify:(message:string)=>void) {
   const [data,setData] = useState(initialData)
   const [status,setStatus] = useState('Загрузка CRM…')
   const current = useRef(initialData)
-  const version = useRef(0)
+  const version = useRef<number|string>(0)
   const queue = useRef(Promise.resolve())
   const generation=useRef(0)
   const failed = useRef(false)
@@ -53,7 +53,7 @@ export function useCrm(notify:(message:string)=>void) {
     let refreshing=false
     const idle=()=>!pending.current&&!failed.current&&!document.hidden&&!document.querySelector('dialog[open]')
     async function refresh(){
-      if(demoMode||refreshing||!version.current||!idle())return
+      if(refreshing||!version.current||!idle())return
       refreshing=true
       const start=version.current
       try{
@@ -63,7 +63,7 @@ export function useCrm(notify:(message:string)=>void) {
         const doc=await response.json()
         if(controller.signal.aborted||!idle()||version.current!==start)return
         if(doc.user.id!==currentUser||doc.user.role!==userRole){location.reload();return}
-        if(doc.version<=start)return
+        if(demoMode?doc.version===start:doc.version<=start)return
         version.current=doc.version
         current.current=doc.data
         setData(doc.data)
@@ -94,7 +94,10 @@ export function useCrm(notify:(message:string)=>void) {
     function checkBookings(){
       if (pending.current || (!version.current&&!demoMode) || failed.current || !current.current.employees.length) return
       const next=expireBookings(current.current,undefined,userRole==='Менеджер')
-      if (next!==current.current) save(next)
+      if (next===current.current) return
+      // A clock tick must not turn a read-only preview into a private session.
+      if (demoMode) {current.current=next;setData(next)}
+      else save(next)
     }
     function warn(e:BeforeUnloadEvent){if(pending.current){e.preventDefault();e.returnValue=true}}
     window.addEventListener('beforeunload',warn)
@@ -115,11 +118,12 @@ export function useCrm(notify:(message:string)=>void) {
       if(failed.current)return 'Обновите страницу перед отправкой.'
       const response=await fetch(endpoint,{
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),
-        body:JSON.stringify({action:'createLead',...input})
+        body:JSON.stringify({action:'createLead',...input,version:demoMode?version.current:undefined})
       })
       if(response.status===401){setAuth('login');return 'Войдите снова.'}
       if(response.status===403)return 'Нет прав на регистрацию этой заявки.'
       if(response.status===400)return 'Проверьте телефон, ЖК и ответственного менеджера.'
+      if(demoMode&&response.status===409)return 'Демоверсия обновилась. Обновите страницу и повторите ввод.'
       if(response.status===413)return 'Достигнут лимит данных демоверсии.'
       if(!response.ok)throw new Error()
       const doc=await response.json()
@@ -155,7 +159,7 @@ export function useCrm(notify:(message:string)=>void) {
       const response=await fetch('/api/clients/'+encodeURIComponent(id),{method:'DELETE',headers:{'If-Match':String(version.current)}})
       if(response.status===409){notify('У клиента есть сделки или показы. Удаление невозможно.');return}
       if(!response.ok)throw new Error()
-      version.current++
+      version.current=Number(version.current)+1
       current.current={...current.current,clients:current.current.clients.filter(c=>c.id!==id)}
       setData(current.current)
       notify('Клиент удалён')

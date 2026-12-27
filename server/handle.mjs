@@ -1,6 +1,7 @@
 import { register } from './inquiries.mjs'
 import { intake } from './intake.mjs'
-import { demo } from './demo.mjs'
+import { demo, demoStore } from './demo.mjs'
+import { refreshDemo } from './demoSync.mjs'
 import { login, identity, visible, merge, changeUsers } from './auth.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { Client, RequestError } from './Client.mjs'
@@ -50,7 +51,7 @@ export default async function handle(req, res, local, path) {
       }
     }
     const db = client.db()
-    if (path==='/demo') return send(...await demo(db.collection('public_demos'),req,res,body,local,valid))
+    if (path==='/demo') return send(...await demo(demoStore(db.collection('demo_snapshots'),db.collection('public_demos')),req,res,body,local,valid))
     if (path==='/auth') return send(...await login(db,req,res,body,local))
     const primary = db.collection('workspaces')
     const result = await client.withSession(session=>session.withTransaction(async()=>{
@@ -96,6 +97,7 @@ export default async function handle(req, res, local, path) {
       await collection.updateOne(filter,{$set:{data},$inc:{version:1}},{session})
       return [200,{version:doc.version+1}]
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}}))
+    if(method!=='GET'&&result[0]>=200&&result[0]<300)await refreshDemo(client)
     return send(...result)
   } catch (error) {
     if (error instanceof RequestError) return send(error.status,{error:error.message})

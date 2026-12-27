@@ -1,3 +1,4 @@
+import {refreshDemo} from './demoSync.mjs'
 import {incoming} from './inquiries.mjs'
 import {phoneKey} from './phone.mjs'
 import { createHash, randomUUID } from 'node:crypto'
@@ -95,6 +96,7 @@ export async function intake(client,req,res,send,local){
         await work.updateOne({_id:'main'},{$push:push,$inc:{version:1}},{session})
         if(!existing)await new Client(db,session).sync([],[person],data.employees)
       },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}}))
+      await refreshDemo(client)
       return send(201,{accepted:true})
     }catch(error){
       if(error.code!==11000||attempt)throw error
