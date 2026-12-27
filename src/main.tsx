@@ -2,28 +2,32 @@ import { demoMode, useCrm } from './useCrm'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Bell, Building2, Calendar, ChevronDown, ClipboardList, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Settings as SettingsIcon, UserRound, Users, X } from 'lucide-react'
+import { Bell, BriefcaseBusiness, Building2, Calendar, ChevronDown, ClipboardList, Columns3, CreditCard, FileText, LayoutDashboard, MapPin, Menu, Search, Settings as SettingsIcon, Users, X } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { crmName, paymentStatuses, phoneKey, type Employee, type Task } from './data'
+import './theme.css'
+import {Kanban} from './Kanban'
+import {clientEditor,dealEditor,unitEditor,named,type Workspace} from './editors'
+import { company, crmName, paymentStatuses, phoneKey, type Employee, type Task } from './data'
 import { Dashboard } from './Dashboard'
 import { Bookings, Clients, Deals, Missing, Payments, Properties, Reports, Settings, Tasks, Visits } from './pages'
 import { Avatar, Modal, type Editor } from './ui'
 
 const navigation = [
-  {path:'/', label:'Главная', title:'Главная', subtitle:'Добро пожаловать! Обзор отдела продаж', icon:LayoutDashboard},
-  {path:'/leads', label:'Заявки и сделки', title:'Заявки и сделки', subtitle:'Работа с обращениями и воронкой продаж', icon:Users},
+  {path:'/', label:'Обзор', title:'Обзор CRM', subtitle:'Добро пожаловать! Обзор отдела продаж', icon:LayoutDashboard},
+  {path:'/leads', label:'Заявки и сделки', title:'Заявки и сделки', subtitle:'Работа с обращениями и воронкой продаж', icon:BriefcaseBusiness},
+  {path:'/kanban', label:'Канбан', title:'Канбан', subtitle:'Сделки по этапам продаж', icon:Columns3},
+  {path:'/clients', label:'Клиенты', title:'Клиенты', subtitle:'Контакты клиентов и история сделок', icon:Users},
   {path:'/properties', label:'Квартиры', title:'Квартиры', subtitle:'Каталог жилых комплексов застройщика', icon:Building2},
   {path:'/visits', label:'Показы', title:'Показы', subtitle:'Управление встречами на объектах', icon:MapPin},
   {path:'/bookings', label:'Бронирования', title:'Бронирования', subtitle:'Контроль доступности и сроков брони', icon:Calendar},
   {path:'/payments', label:'Платежи', title:'Платежи', subtitle:'Контроль оплат и сроков', icon:CreditCard},
+  {path:'/tasks', label:'Задачи', title:'Задачи', subtitle:'Звонки, встречи и следующие действия', icon:ClipboardList},
   {path:'/reports', label:'Отчёт', title:'Отчёт', subtitle:'Показатели работы отдела продаж', icon:FileText},
   {path:'/settings', label:'Настройки', title:'Настройки', subtitle:'Сотрудники и справочники CRM', icon:SettingsIcon},
-  {path:'/clients', label:'Клиенты', title:'Клиенты', subtitle:'Контакты клиентов и история сделок', icon:UserRound},
-  {path:'/tasks', label:'Задачи', title:'Задачи', subtitle:'Звонки, встречи и следующие действия', icon:ClipboardList},
 ]
 type Page = typeof navigation[number]
-const managerPaths = ['/leads','/clients','/properties','/tasks']
+const managerPaths = ['/leads','/kanban','/clients','/properties','/tasks']
 const supervisorPaths = [...managerPaths,'/reports','/bookings']
 function allowed(employee:Employee|undefined,path:string) {
   if(!employee||employee.role==='Владелец')return true
@@ -34,18 +38,41 @@ function Sidebar({open,close,employee}: {open:boolean;close:()=>void;employee?:E
   return <>
     {open&&<button className="mobile-overlay" aria-label="Закрыть меню" onClick={close}/>}
     <aside className={'sidebar'+(open?' is-open':'')}>
-      <Link to={employee?.role==='Администратор'?'/settings':employee?.role==='Владелец'?'/':'/leads'} className="brand" onClick={close}><Building2/><div><strong>{crmName}</strong><span>Отдел продаж</span></div></Link>
+      <Link to={employee?.role==='Администратор'?'/settings':employee?.role==='Владелец'?'/':'/leads'} className="brand" onClick={close}><Building2/><div><strong>{company}</strong><span>CRM отдела продаж</span></div></Link>
       <nav aria-label="Основная навигация">{navigation.filter(item=>allowed(employee,item.path)).map(({path,label,title,icon:Icon})=><NavLink key={path} to={path} end={path==='/'} onClick={close} title={title}><Icon/><span>{employee?.role==='Владелец'?label:title}</span></NavLink>)}</nav>
+      <div className="city" aria-hidden="true"/>
       <div className="sidebar-footer"><Avatar name={employee?.name??crmName} color="solid"/><div><strong>{employee?.name??crmName}</strong><small>{employee?.role??'Менеджер по продажам'}</small></div></div>
     </aside>
   </>
 }
-function Header({page,openMenu,notificationCount,employee,switchMode}: {page:Page|undefined;openMenu:()=>void;notificationCount:number;employee?:Employee;switchMode:()=>void}) {
+function QuickSearch({workspace:w}:{workspace:Workspace}){
+  const [value,setValue]=useState('')
+  const [open,setOpen]=useState(false)
+  const term=value.trim().toLowerCase()
+  const digits=phoneKey(term)
+  const {clients,deals,units,projects}=w.data
+  const people=term?clients.filter(c=>c.name.toLowerCase().includes(term)||(digits&&phoneKey(c.phone).includes(digits))):[]
+  const results=term?[
+    ...people.slice(0,3).map(c=>({key:'client'+c.id,title:c.name,hint:'Клиент · '+c.phone,show:()=>clientEditor(w,c)})),
+    ...deals.filter(d=>!d.archived&&(people.some(c=>c.id===d.client)||named(projects,d.project).toLowerCase().includes(term)||d.contract?.toLowerCase().includes(term)))
+      .slice(0,3).map(d=>({key:'deal'+d.id,title:named(clients,d.client),hint:d.stage+' · '+named(projects,d.project),show:()=>dealEditor(w,d)})),
+    ...units.filter(u=>(u.number+' '+named(projects,u.project)).toLowerCase().includes(term))
+      .slice(0,3).map(u=>({key:'unit'+u.id,title:'Квартира № '+u.number,hint:named(projects,u.project),show:()=>unitEditor(w,u)})),
+  ]:[]
+  return <div className="quick" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
+    <label className="search"><Search size={17}/><input type="search" aria-label="Поиск по CRM" placeholder="Поиск по клиентам, заявкам, квартирам…" value={value}
+      onFocus={()=>setOpen(true)} onChange={e=>{setOpen(true);setValue(e.target.value)}}/></label>
+    {open&&term&&<div className="popover">{results.length?results.map(r=><button key={r.key} onClick={()=>{setOpen(false);setValue('');r.show()}}>
+      {r.title}<small>{r.hint}</small></button>):'Ничего не найдено'}</div>}
+  </div>
+}
+function Header({workspace,page,openMenu,notificationCount,employee,switchMode}: {workspace:Workspace;page:Page|undefined;openMenu:()=>void;notificationCount:number;employee?:Employee;switchMode:()=>void}) {
   const [open,setOpen]=useState<'alerts'|'profile'|null>(null)
   const toggle=(item:'alerts'|'profile')=>setOpen(current=>current===item?null:item)
   return <header className="header" onKeyDown={event=>{if(event.key==='Escape')setOpen(null)}}>
     <button className="icon-button menu-button" aria-label="Открыть меню" onClick={openMenu}><Menu/></button>
     <div className="header-title"><h1>{page?.title??crmName}</h1>{page&&<p>{page.subtitle}</p>}</div>
+    {employee?.role==='Владелец'&&page?.path==='/'&&<QuickSearch workspace={workspace}/>}
     <div className="header-actions">
       {open&&<button className="popover-dismiss" aria-label="Закрыть выпадающее меню" onClick={()=>setOpen(null)}/>}
       {employee?.role==='Владелец'&&<button className="icon-button notification" aria-label="Уведомления" aria-expanded={open==='alerts'} onClick={()=>toggle('alerts')}><Bell/>{notificationCount>0&&<i/>}</button>}
@@ -128,11 +155,12 @@ function App() {
   return <div className="layout">
     <Sidebar employee={employee} open={menu} close={()=>setMenu(false)}/>
     <div className="main">
-      <Header key={location.pathname} page={page} openMenu={()=>setMenu(true)} notificationCount={pending} employee={employee} switchMode={logout}/>
+      <Header workspace={workspace} key={location.pathname} page={page} openMenu={()=>setMenu(true)} notificationCount={pending} employee={employee} switchMode={logout}/>
       <main className="main-content">
         <Routes>
           <Route path="/" element={<Dashboard {...workspace} remind={remind}/>}/>
           <Route path="/leads" element={<Deals {...workspace}/>}/>
+          <Route path="/kanban" element={<Kanban {...workspace} notify={setNotice}/>}/>
           <Route path="/clients" element={<Clients {...workspace}/>}/>
           <Route path="/properties" element={<Properties {...workspace}/>}/>
           <Route path="/visits" element={<Visits {...workspace}/>}/>

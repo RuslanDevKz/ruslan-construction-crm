@@ -29,8 +29,8 @@ export default function Revenue({payments,paid,change}: {payments:Payment[];paid
           <YAxis width={84} stroke="#98a2b3" domain={[0,upper]} ticks={ticks} tickFormatter={millions} tick={{fontSize:'1.0625rem'}}/>
           <Tooltip formatter={value=>tenge(Number(value))}/>
           <Legend iconType="circle" iconSize={14}/>
-          <Line type="monotone" dataKey="actual" name="Выручка" stroke="#1d3681" strokeWidth={3} dot={{r:6,fill:'#1d3681'}} isAnimationActive={false}/>
-          <Line type="monotone" dataKey="target" name="План" stroke="#0fb5a6" strokeWidth={2} strokeDasharray="5 5" dot={{r:4.5,fill:'#0fb5a6'}} isAnimationActive={false}/>
+          <Line type="monotone" dataKey="actual" name="Выручка" stroke="#6540ef" strokeWidth={3} dot={{r:6,fill:'#6540ef'}} isAnimationActive={false}/>
+          <Line type="monotone" dataKey="target" name="План" stroke="#a99af5" strokeWidth={2} strokeDasharray="5 5" dot={{r:4.5,fill:'#a99af5'}} isAnimationActive={false}/>
         </LineChart>
       </ResponsiveContainer>
     </div>

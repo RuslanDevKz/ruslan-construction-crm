@@ -13,31 +13,33 @@ export function useCrm(notify:(message:string)=>void) {
   const current = useRef(initialData)
   const version = useRef(0)
   const queue = useRef(Promise.resolve())
+  const generation=useRef(0)
   const failed = useRef(false)
 
   function save(next:Data,message?:string,reset?:{id:string;password:string}) {
     if (failed.current) return
+    const previous=current.current
+    const epoch=generation.current
     pending.current++
     current.current = next
     setData(next)
     queue.current = queue.current.then(async()=>{
-      if (failed.current) return
+      if (failed.current||epoch!==generation.current) return
       const response = await fetch(endpoint,{
-        method:'PUT',headers:{'Content-Type':'application/json'},
+        method:'PUT',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},
         body:JSON.stringify({version:version.current,data:next,reset:demoMode?undefined:reset})
       })
       if(response.status===401){failed.current=true;setAuth('login');return}
-      if (response.status===409) {
-        failed.current=true
-        setStatus('Конфликт версии или повтор номера телефона. Обновите данные.')
-        return
-      }
+      if(response.status===409)throw new Error('conflict')
       if (!response.ok) throw new Error()
       version.current=(await response.json()).version
       if (message) notify(message)
-    }).catch(()=>{
-      failed.current=true
-      setStatus('Не удалось подтвердить сохранение изменений.')
+    }).catch(error=>{
+      // Later optimistic edits depend on this snapshot and must not replay it.
+      generation.current++
+      current.current=previous
+      setData(previous)
+      notify(error.message==='conflict'?'Версия изменилась или номер занят. Обновите страницу.':'Сохранение не подтверждено. Несохранённые изменения отменены.')
     }).finally(()=>{pending.current--})
   }
 
@@ -117,9 +119,10 @@ export function useCrm(notify:(message:string)=>void) {
       save({...data,clients:data.clients.filter(c=>c.id!==id)},'Клиент удалён')
       return
     }
+    const epoch=generation.current
     pending.current++
     queue.current=queue.current.then(async()=>{
-      if(failed.current)return
+      if(failed.current||epoch!==generation.current)return
       const response=await fetch('/api/clients/'+encodeURIComponent(id),{method:'DELETE',headers:{'If-Match':String(version.current)}})
       if(response.status===409){notify('У клиента есть сделки или показы. Удаление невозможно.');return}
       if(!response.ok)throw new Error()

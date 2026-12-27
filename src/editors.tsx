@@ -126,13 +126,12 @@ export function clientEditor(workspace:Workspace, client?:Client) {
   })
 }
 
-export function bookingEditor(workspace:Workspace, deal:Deal) {
+export function bookingEditor(workspace:Workspace, deal:Deal, releaseOnly=false) {
   const {data,edit,update}=workspace
   const currentUnit=data.units.find(unit=>unit.deal===deal.id&&unit.status==='В брони')
-  const available = data.units.filter(unit=>unit.project===deal.project&&(unit.status==='Свободна'||unit.id===currentUnit?.id))
-  edit({title:currentUnit?'Управление бронью':'Бронирование квартиры',submit:currentUnit?'Обновить бронь':'Забронировать',
-    info:<p className="record-note">{named(data.clients,deal.client)} · {named(data.projects,deal.project)} · время Астаны</p>,
-    actions:currentUnit&&<button className="button danger" onClick={()=>edit({title:'Снять бронь?',info:<p>Квартира № {currentUnit.number} станет доступна, сделка вернётся к подбору.</p>,submit:'Снять бронь',save:()=>{
+  function release(){
+    if(!currentUnit||workspace.manager)return
+    edit({title:'Снять бронь?',info:<p>Квартира № {currentUnit.number} станет доступна, сделка вернётся к подбору.</p>,submit:'Снять бронь',save:()=>{
       if(!currentUnit.until||currentUnit.until<=astanaTime())return 'Срок брони уже истёк.'
       update(current=>{
         const latest=current.deals.find(row=>row.id===deal.id)
@@ -144,7 +143,13 @@ export function bookingEditor(workspace:Workspace, deal:Deal) {
           deals:replace(current.deals,{...latest,stage:'Подбор',history:record(latest,'Бронь снята')}),
         }
       },'Бронь снята')
-    }})}>Снять бронь</button>,
+    }})
+  }
+  if(releaseOnly)return release()
+  const available = data.units.filter(unit=>unit.project===deal.project&&(unit.status==='Свободна'||unit.id===currentUnit?.id))
+  edit({title:currentUnit?'Управление бронью':'Бронирование квартиры',submit:currentUnit?'Обновить бронь':'Забронировать',
+    info:<p className="record-note">{named(data.clients,deal.client)} · {named(data.projects,deal.project)} · время Астаны</p>,
+    actions:currentUnit&&<button className="button danger" onClick={release}>Снять бронь</button>,
     fields:[
       {name:'unit',label:'Квартира',options:available.map(unit=>({value:unit.id,label:'№ '+unit.number+' · корпус '+unit.block+' · '+unit.rooms+' комн.'})),value:currentUnit?.id,placeholder:available.length?'Выберите':'Свободных квартир нет'},
       {name:'until',label:'Бронь до',type:'datetime-local',value:currentUnit?.until,min:astanaTime()},
@@ -165,7 +170,7 @@ export function bookingEditor(workspace:Workspace, deal:Deal) {
   })
 }
 
-function contractEditor(workspace:Workspace, deal:Deal) {
+export function contractEditor(workspace:Workspace, deal:Deal) {
   const unit=workspace.data.units.find(row=>row.deal===deal.id&&row.status==='В брони')
   if(!unit)return
   workspace.edit({title:'Подписанный договор',submit:'Сохранить договор',
@@ -186,7 +191,7 @@ function contractEditor(workspace:Workspace, deal:Deal) {
   })
 }
 
-function refuseEditor(workspace:Workspace, deal:Deal) {
+export function refuseEditor(workspace:Workspace, deal:Deal) {
   workspace.edit({title:'Отказ покупателя',submit:'Сохранить отказ',fields:[{name:'reason',label:'Причина отказа',type:'textarea'}],save:form=>{
     const reason=value(form,'reason')
     if(!reason)return 'Укажите причину отказа.'

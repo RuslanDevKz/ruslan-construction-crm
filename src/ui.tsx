@@ -11,7 +11,7 @@ export function Badge({children, tone}: {children: string; tone?: string}) {
   const red = ['Отменён','Отказ','Отменена','Отключён','Просрочена']
   const yellow = ['Ожидает подтверждения','Ожидает оплаты','В брони','Бронь']
   const statusTone = green.includes(children) ? 'green' : red.includes(children) ? 'red' : yellow.includes(children) ? 'yellow' : 'blue'
-  return <span className={'badge '+(tone ?? statusTone)}>{children}</span>
+  return <span data-stage={children} className={'badge '+(tone ?? statusTone)}>{children}</span>
 }
 
 export function PanelHeading({title, subtitle, aside}: {title: string; subtitle?: string; aside?: ReactNode}) {
