@@ -24,13 +24,13 @@ export default function Revenue({payments,paid,change}: {payments:Payment[];paid
     <div className="chart" aria-label="Фактическая и плановая выручка по месяцам">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{top:12,right:8,bottom:28,left:9}}>
-          <CartesianGrid stroke="#e5e7eb" strokeDasharray="4 4"/>
-          <XAxis dataKey="month" stroke="#98a2b3" tickMargin={7} tick={{fontSize:'1.0625rem'}}/>
-          <YAxis width={84} stroke="#98a2b3" domain={[0,upper]} ticks={ticks} tickFormatter={millions} tick={{fontSize:'1.0625rem'}}/>
+          <CartesianGrid stroke="var(--soft)" strokeDasharray="4 4"/>
+          <XAxis dataKey="month" stroke="var(--muted)" tickMargin={7} tick={{fontSize:'1.0625rem'}}/>
+          <YAxis width={84} stroke="var(--muted)" domain={[0,upper]} ticks={ticks} tickFormatter={millions} tick={{fontSize:'1.0625rem'}}/>
           <Tooltip formatter={value=>tenge(Number(value))}/>
           <Legend iconType="circle" iconSize={14}/>
-          <Line type="monotone" dataKey="actual" name="Выручка" stroke="#6540ef" strokeWidth={3} dot={{r:6,fill:'#6540ef'}} isAnimationActive={false}/>
-          <Line type="monotone" dataKey="target" name="План" stroke="#a99af5" strokeWidth={2} strokeDasharray="5 5" dot={{r:4.5,fill:'#a99af5'}} isAnimationActive={false}/>
+          <Line type="monotone" dataKey="actual" name="Выручка" stroke="var(--primary)" strokeWidth={3} dot={{r:6,fill:'var(--primary)'}} isAnimationActive={false}/>
+          <Line type="monotone" dataKey="target" name="План" stroke="var(--lilac)" strokeWidth={2} strokeDasharray="5 5" dot={{r:4.5,fill:'var(--lilac)'}} isAnimationActive={false}/>
         </LineChart>
       </ResponsiveContainer>
     </div>

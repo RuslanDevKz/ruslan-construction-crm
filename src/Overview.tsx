@@ -3,7 +3,7 @@ import {Link} from 'react-router-dom'
 import {Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
 import {stages,today,type Deal} from './data'
 
-const shades=['#ded8ff','#c5baff','#ab99fc','#9279fa','#7153e7','#5136b9']
+const shades=['#D7C6FF','var(--lilac)','#A076FF','var(--violet)','var(--primary)','var(--hover)']
 export default function Overview({deals}:{deals:Deal[]}){
   const [period,setPeriod]=useState(30)
   const counts=stages.map(stage=>deals.filter(d=>d.stage===stage).length)
@@ -34,13 +34,13 @@ export default function Overview({deals}:{deals:Deal[]}){
       <ResponsiveContainer width="100%" height={190} minWidth={0}>
         <AreaChart data={data} margin={{top:12,right:18,bottom:0,left:0}}>
           <defs><linearGradient id="lead-fill" x2="0" y2="1">
-            <stop stopColor="#a99af5" stopOpacity=".55"/><stop offset="1" stopColor="#ede9fe" stopOpacity=".12"/>
+            <stop stopColor="var(--violet)" stopOpacity=".36"/><stop offset="1" stopColor="var(--soft)" stopOpacity=".12"/>
           </linearGradient></defs>
-          <CartesianGrid vertical={false} stroke="#efedf6"/>
-          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={9} minTickGap={18} fontSize={11}/>
-          <YAxis width={25} allowDecimals={false} domain={[0,'auto']} tickLine={false} axisLine={false} fontSize={11}/>
-          <Tooltip contentStyle={{borderRadius:10,borderColor:'#ede9fe'}}/>
-          <Area name="Заявки" dataKey="count" type="monotone" stroke="#6540ef" strokeWidth={2.5} fill="url(#lead-fill)" isAnimationActive={false}/>
+          <CartesianGrid vertical={false} stroke="var(--soft)"/>
+          <XAxis dataKey="day" stroke="var(--muted)" tickLine={false} axisLine={false} tickMargin={9} minTickGap={18} fontSize={11}/>
+          <YAxis width={25} allowDecimals={false} domain={[0,'auto']} stroke="var(--muted)" tickLine={false} axisLine={false} fontSize={11}/>
+          <Tooltip contentStyle={{borderRadius:10,borderColor:'var(--soft)'}}/>
+          <Area name="Заявки" dataKey="count" type="monotone" stroke="var(--primary)" strokeWidth={2.5} fill="url(#lead-fill)" isAnimationActive={false}/>
         </AreaChart>
       </ResponsiveContainer>
     </section>

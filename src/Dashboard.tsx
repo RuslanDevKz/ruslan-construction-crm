@@ -8,10 +8,10 @@ import { Avatar, Badge, PanelHeading } from './ui'
 const Overview = lazy(() => import('./Overview'))
 const Revenue = lazy(() => import('./Revenue'))
 const pipeline = [
-  {stage:stages[0],color:'#6540ef',limit:3},
-  {stage:stages[1],color:'#a99af5',limit:2},
-  {stage:stages[2],color:'#8160e9',limit:3},
-  {stage:stages[3],color:'#5130ba',limit:2},
+  {stage:stages[0],color:'var(--primary)',limit:3},
+  {stage:stages[1],color:'var(--lilac)',limit:2},
+  {stage:stages[2],color:'var(--violet)',limit:3},
+  {stage:stages[3],color:'var(--hover)',limit:2},
 ]
 function Metric({label,value,change,detail,icon:Icon,color,to}: {label:string;value:string|number;change?:number;detail:string;icon:typeof Users;color:string;to:string}) {
   const Direction=change!==undefined&&change<0?ArrowDown:ArrowUp
@@ -110,8 +110,8 @@ export function Dashboard({remind,...workspace}: Workspace & {remind:()=>void}) 
         <div className="project-photo"><img src="/skyline-bedroom.jpg" alt="Демонстрационный интерьер квартиры"/><span>ГЛАВНЫЙ ПРОЕКТ</span></div>
         <h3>{project.name}</h3><p>{project.address}</p>
         <div className="unit-counts"><div><span><House/> Свободно</span><strong>{projectUnits.filter(unit=>unit.status==='Свободна').length}</strong></div><div><span><CircleCheck/> Продано</span><strong>{sold}</strong></div></div>
-        <Progress label="Продано квартир" percent={projectUnits.length?Math.round(sold/projectUnits.length*100):0} color="linear-gradient(90deg,#5130ba,#8564fa)"/>
-        <Progress label="Готовность строительства" percent={project.progress??0} color="linear-gradient(90deg,#6540ef,#a99af5)"/>
+        <Progress label="Продано квартир" percent={projectUnits.length?Math.round(sold/projectUnits.length*100):0} color="linear-gradient(90deg,var(--hover),var(--violet))"/>
+        <Progress label="Готовность строительства" percent={project.progress??0} color="linear-gradient(90deg,var(--primary),var(--lilac))"/>
         <div className="project-total">Всего квартир<strong>{projectUnits.length}</strong></div>
       </section>}
     </div>
