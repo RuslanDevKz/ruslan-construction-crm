@@ -10,7 +10,7 @@ export type Stage = typeof stages[number]
 export type Employee = { id: string; name: string; email: string; role: string; access: string }
 export type Project = { id: string; name: string; address: string; progress?:number }
 export type Client = { id: string; name: string; phone: string; email: string; manager: string; contact: string }
-export type Deal = { id: string; client: string; project: string; manager: string; source: string; stage: Stage; budget: number; rooms: number; method: string; created: string; history: { at: string; note: string; comment?: boolean }[]; archived?: boolean; reason?: string; refusedAt?: string; contract?: string; signed?: string; price?: number; bookings?: string[] }
+export type Deal = { repeat?:boolean; createdAt?:string; contactPhone?:string; contactName?:string; id: string; client: string; project: string; manager: string; source: string; stage: Stage; budget: number; rooms: number; method: string; created: string; history: { at: string; note: string; comment?: boolean }[]; archived?: boolean; reason?: string; refusedAt?: string; contract?: string; signed?: string; price?: number; bookings?: string[] }
 export type Unit = { id: string; project: string; block: string; number: string; floor: number; rooms: number; area: number; price: number; status: string; deal?: string; until?: string }
 export type Task = { id: string; title: string; deal: string; manager: string; due: string; status: string }
 export type Visit = { id: string; client: string; project: string; date: string; time: string; status: typeof visitStatuses[number] }
@@ -25,11 +25,10 @@ export const millions = (value: number) => (value/1_000_000).toLocaleString('ru-
 const dateFormat = new Intl.DateTimeFormat('ru-KZ',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 export const displayDate = (value:string) => dateFormat.format(new Date(value+'T00:00Z'))
 export const ruDate = (value?: string) => value ? displayDate(value.slice(0,10))+(value.length>10?' · '+value.slice(11,16):'') : '—'
-export const phoneKey = (value: string) => value.replace(/\D/g, '').replace(/^8(?=\d{10}$)/, '7')
-export function formatPhone(value:string) {
-  const digits=phoneKey(value)
-  return '+7 '+digits.slice(1,4)+' '+digits.slice(4,7)+' '+digits.slice(7,9)+' '+digits.slice(9)
-}
+export {phoneKey,formatPhone} from '../server/phone.mjs'
+export const receivedDate=(deal:Deal)=>deal.createdAt&&Number.isFinite(Date.parse(deal.createdAt))
+  ?ruDate(new Date(Date.parse(deal.createdAt)+5*3600000).toISOString().slice(0,16))
+  :ruDate(deal.created)
 export const daysUntil = (value:string) => Math.round((Date.parse(value)-Date.parse(today()))/86400000)
 export function monthDate(offset=0, day=1) {
   const date=new Date(today()+'T00:00Z')

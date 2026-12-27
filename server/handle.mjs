@@ -1,3 +1,4 @@
+import { register } from './inquiries.mjs'
 import { intake } from './intake.mjs'
 import { demo } from './demo.mjs'
 import { login, identity, visible, merge, changeUsers } from './auth.mjs'
@@ -31,7 +32,7 @@ export default async function handle(req, res, local, path) {
     if (!match && path!=='/demo' && path!=='/crm' && path!=='/auth') return send(404,{})
     const method = req.method
     if (path==='/demo' && !['GET','POST','PUT'].includes(method)) return send(405,{})
-    if (path!=='/demo' && path!=='/auth' && !(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','PUT']).includes(method)) {
+    if (path!=='/demo' && path!=='/auth' && !(match ? (match[1] ? ['GET','PUT','PATCH','DELETE'] : ['GET','POST']) : ['GET','POST','PUT']).includes(method)) {
       return send(405,{})
     }
     let body
@@ -75,6 +76,17 @@ export default async function handle(req, res, local, path) {
       const before = await model.list()
       const full = {...doc.data,clients:before}
       if (method==='GET') return [200,{version:doc.version,user,data:visible(user,full)}]
+      if(method==='POST'){
+        if(body?.action!=='createLead')throw new RequestError(400,'Unknown action')
+        const result=register(full,user,body)
+        if(result.created){
+          const {clients,...data}=result.data
+          // Write the shared workspace first to serialize concurrent phone lookups.
+          await collection.updateOne(filter,{$set:{data},$inc:{version:1}},{session})
+          await model.sync(before,clients,data.employees)
+        }
+        return [result.created?201:200,{version:doc.version+Number(result.created),user,data:visible(user,result.data)}]
+      }
       if (!Number.isSafeInteger(body?.version) || !valid(body.data)) throw new RequestError(400,'Invalid CRM data')
       if (body.version!==doc.version) throw new RequestError(409,'Version conflict')
       const {clients,...data} = merge(user,full,body.data)

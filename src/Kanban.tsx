@@ -1,7 +1,7 @@
 import {useRef, useState} from 'react'
 import {DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors} from '@dnd-kit/core'
 import {Building2, CalendarDays, ChevronLeft, ChevronRight, ChevronDown} from 'lucide-react'
-import {astanaTime, ruDate, stages, tenge, type Deal, type Stage} from './data'
+import {astanaTime, receivedDate, stages, tenge, type Deal, type Stage} from './data'
 import {bookingEditor, contractEditor, dealEditor, named, refuseEditor, type Workspace} from './editors'
 import {Avatar} from './ui'
 
@@ -35,10 +35,11 @@ function CardBody({deal,workspace:w}:{deal:Deal;workspace:Workspace}){
   const amount=deal.price??unit?.price
   const manager=named(employees,deal.manager)
   return <>
-    <span className="board-person"><strong>{client?.name??'—'}</strong><small>{client?.phone||'Телефон не указан'}</small></span>
+    <span className="board-person"><strong>{deal.contactName??client?.name??'—'}</strong><small>{deal.contactPhone||client?.phone||'Телефон не указан'}</small></span>
+    {deal.repeat&&<span className="badge repeat">Повторное обращение</span>}
     <span className="board-object"><Building2 size={15}/>{named(projects,deal.project)}{unit?' · № '+unit.number:''}</span>
     <strong className="board-price">{amount!=null?tenge(amount):deal.budget?'Бюджет '+tenge(deal.budget):'Цена не указана'}</strong>
-    <span className="board-meta"><Avatar name={manager}/><span title={manager}>{manager}</span><CalendarDays size={13}/>{ruDate(deal.created)}</span>
+    <span className="board-meta"><Avatar name={manager}/><span title={manager}>{manager}</span><CalendarDays size={13}/>{receivedDate(deal)}</span>
   </>
 }
 

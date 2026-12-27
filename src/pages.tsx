@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Building2, Check, ClipboardList, Columns3, List, Plus, Search, Users } from 'lucide-react'
 import { Kanban } from './Kanban'
 import { Link, useSearchParams } from 'react-router-dom'
-import { astanaTime, displayDate, paymentDetails, paymentStatuses, phoneKey, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
+import { astanaTime, displayDate, paymentDetails, paymentStatuses, phoneKey, receivedDate, ruDate, sources, stages, tenge, today, unitStatuses, visitStatuses, type Deal, type Task } from './data'
 import { bookingEditor, clientEditor, dealEditor, employeeEditor, latestComment, named, paymentEditor, projectEditor, replace, taskEditor, taskStatuses, unitEditor, visitEditor, type Workspace } from './editors'
 import { Badge, DataTable, Filter, ListPanel, optionsOf, Options, PanelHeading, Person, value } from './ui'
 
@@ -35,7 +35,7 @@ export function Deals({notify,...workspace}:Workspace & {notify:(message:string)
     if(!query.trim())return true
     const client=data.clients.find(person=>person.id===row.client)
     const unit=data.units.find(u=>u.deal===row.id)
-    return matchesPerson(query,client?.name??'',client?.phone??'')||
+    return matchesPerson(query,row.contactName??'',row.contactPhone??'')||matchesPerson(query,client?.name??'',client?.phone??'')||
       matches(query,named(data.projects,row.project),unit?.number??'',row.contract??'')
   })
   return <>
@@ -58,8 +58,8 @@ export function Deals({notify,...workspace}:Workspace & {notify:(message:string)
       <Filter label="Все менеджеры" value={filter('manager')} onChange={change('manager')} options={optionsOf(data.employees)}/>
     </>}>
       <DataTable key={key+stage} rows={rows} edit={deal=>dealEditor(workspace,deal)} columns={[
-        {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);const comment=latestComment(row);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={client?.name??'—'} detail={client?.phone}/>{comment&&<small className="table-detail deal-comment" title={comment}>{comment}</small>}</button>}},
-        {label:'Источник',render:row=>row.source},projectColumn(workspace),{label:'Этап',render:row=><Badge>{row.stage}</Badge>},staffColumn(workspace),
+        {label:'Клиент',render:row=>{const client=data.clients.find(person=>person.id===row.client);const comment=latestComment(row);return <button className="person-button" onClick={()=>dealEditor(workspace,row)}><Person name={row.contactName??client?.name??'—'} detail={row.contactPhone??client?.phone}/>{comment&&<small className="table-detail deal-comment" title={comment}>{comment}</small>}</button>}},
+        {label:'Источник',render:row=><>{row.source}{row.repeat&&<small className="badge repeat">Повторное обращение</small>}</>},{label:'Поступила',render:receivedDate},projectColumn(workspace),{label:'Этап',render:row=><Badge>{row.stage}</Badge>},staffColumn(workspace),
         {label:'Ближайшая задача',render:row=>{const task=data.tasks.filter(task=>task.deal===row.id&&task.status==='Открыта').sort((a,b)=>a.due.localeCompare(b.due))[0];return task?<button className="text-button" onClick={()=>taskEditor(workspace,task)}>{task.title}<small className="table-detail">{ruDate(task.due)}</small></button>:'—'}},
         {label:'Бронь до',render:row=>ruDate(data.units.find(unit=>unit.deal===row.id)?.until)},
       ]}/>

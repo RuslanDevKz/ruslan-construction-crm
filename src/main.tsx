@@ -107,7 +107,7 @@ function Login({setup}:{setup:boolean}) {
 }
 function App() {
   const [notice,setNotice]=useState('')
-  const {data,status,update,user:employee,auth,logout,removeClient}=useCrm(setNotice)
+  const {data,status,update,createLead,user:employee,auth,logout,removeClient}=useCrm(setNotice)
   const [editor,setEditor]=useState<{content:Editor;key:number}|null>(null)
 
   const [menu,setMenu]=useState(false)
@@ -142,7 +142,7 @@ function App() {
     const deal=data.deals.find(row=>row.id===task.deal)
     if(deal)return {deal,clientName:data.clients.find(row=>row.id===deal.client)?.name??'—'}
   }
-  const workspace={demoMode,data:scopedData,removeClient:manager?undefined:removeClient,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
+  const workspace={demoMode,createLead,data:scopedData,removeClient:manager?undefined:removeClient,update,edit,manager,dealForTask,phoneTaken:(phone:string)=>data.clients.some(row=>phoneKey(row.phone)===phoneKey(phone))}
   const pending=data.payments.filter(item=>item.status===paymentStatuses[0]&&!item.reminded).length
   function remind(){edit({title:'Отправить все напоминания',info:<p>Неоплаченных платежей без отметки: {pending}. Будет сохранена отметка без внешней отправки.</p>,submit:'Подтвердить',save:()=>update(current=>({...current,payments:current.payments.map(item=>item.status===paymentStatuses[1]?item:{...item,reminded:true})}),'Напоминания отмечены')})}
 

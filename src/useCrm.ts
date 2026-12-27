@@ -4,6 +4,10 @@ import { expireBookings, type Employee, type Data } from './data'
 export const demoMode=/^\/demo(?:\/|$)/.test(window.location.pathname)
 const endpoint=demoMode?'/api/demo':'/api/crm'
 const initialData:Data={clients:[],employees:[],projects:[],deals:[],units:[],visits:[],tasks:[],payments:[]}
+export type Inquiry = {
+  requestId:string;name:string;phone:string;source:string;project:string;manager:string
+  budget:number;rooms:number;method:string;note:string
+}
 export function useCrm(notify:(message:string)=>void) {
   const [user,setUser]=useState<Employee>()
   const [auth,setAuth]=useState<'login'|'setup'>()
@@ -88,7 +92,7 @@ export function useCrm(notify:(message:string)=>void) {
       }
     }
     function checkBookings(){
-      if ((!version.current&&!demoMode) || failed.current || !current.current.employees.length) return
+      if (pending.current || (!version.current&&!demoMode) || failed.current || !current.current.employees.length) return
       const next=expireBookings(current.current,undefined,userRole==='Менеджер')
       if (next!==current.current) save(next)
     }
@@ -103,6 +107,31 @@ export function useCrm(notify:(message:string)=>void) {
 
   function update(change:(data:Data)=>Data,message?:string,reset?:{id:string;password:string}){
     save(change(current.current),message,reset)
+  }
+  async function createLead(input:Inquiry){
+    pending.current++
+    try{
+      await queue.current
+      if(failed.current)return 'Обновите страницу перед отправкой.'
+      const response=await fetch(endpoint,{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),
+        body:JSON.stringify({action:'createLead',...input})
+      })
+      if(response.status===401){setAuth('login');return 'Войдите снова.'}
+      if(response.status===403)return 'Нет прав на регистрацию этой заявки.'
+      if(response.status===400)return 'Проверьте телефон, ЖК и ответственного менеджера.'
+      if(response.status===413)return 'Достигнут лимит данных демоверсии.'
+      if(!response.ok)throw new Error()
+      const doc=await response.json()
+      if(!user||doc.user.id!==user.id||doc.user.role!==user.role){location.reload();return}
+      current.current=doc.data
+      version.current=doc.version
+      setUser(doc.user)
+      setData(doc.data)
+      notify('Заявка сохранена на этапе «Новая заявка»')
+    }catch{
+      return 'Сохранение не подтверждено. Повторите отправку в этом окне.'
+    }finally{pending.current--}
   }
   async function logout(){
     await queue.current
@@ -132,5 +161,5 @@ export function useCrm(notify:(message:string)=>void) {
       notify('Клиент удалён')
     }).catch(()=>{failed.current=true;setStatus('Обновите страницу для проверки удаления.')}).finally(()=>{pending.current--})
   }
-  return {data,status,update,user,auth,logout,removeClient}
+  return {data,status,update,createLead,user,auth,logout,removeClient}
 }

@@ -1,3 +1,4 @@
+import {phoneKey as normalizePhone} from './phone.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { randomUUID } from 'node:crypto'
 
@@ -15,7 +16,7 @@ function document(row) {
       !/^[\w-]+$/.test(row.id) || !row.name.trim()) {
     throw new RequestError(400,'Invalid client')
   }
-  const phoneKey = row.phone.replace(/\D/g,'').replace(/^8(?=\d{10}$)/,'7')
+  const phoneKey = normalizePhone(row.phone)
   if (!/^7\d{10}$/.test(phoneKey)) throw new RequestError(400,'Invalid phone')
   return {...row,phoneKey}
 }

@@ -27,7 +27,7 @@ export function Options({options}: {options: readonly Option[]}) {
 }
 
 export type Field = {name: string; label: string; type?: string; value?: string | number; options?: readonly Option[]; optional?: boolean; min?: number | string; max?: number | string; step?: string; readOnly?: boolean; placeholder?: string}
-export type Editor = {title: string; fields?: Field[]; info?: ReactNode; actions?: ReactNode; submit?: string; save?: (values: FormData) => string | void}
+export type Editor = {title: string; fields?: Field[]; info?: ReactNode; actions?: ReactNode; submit?: string; save?: (values: FormData) => string | void | Promise<string | void>}
 export function Modal({editor, close}: {editor: Editor; close: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [error,setError] = useState('')
@@ -36,25 +36,35 @@ export function Modal({editor, close}: {editor: Editor; close: () => void}) {
     element?.showModal()
     return ()=>element?.close()
   },[])
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [busy,setBusy]=useState(false)
+  const submitting=useRef(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const message = editor.save?.(new FormData(event.currentTarget))
+    if(submitting.current)return
+    const result=editor.save?.(new FormData(event.currentTarget))
+    let message
+    if(result instanceof Promise){
+      submitting.current=true
+      setBusy(true)
+      try{message=await result}
+      finally{submitting.current=false;setBusy(false)}
+    }else message=result
     if (message) setError(message)
     else close()
   }
-  return <dialog ref={dialog} onCancel={close} onClick={event=>{if(event.target===event.currentTarget)close()}}>
+  return <dialog ref={dialog} onCancel={event=>busy?event.preventDefault():close()} onClick={event=>{if(!busy&&event.target===event.currentTarget)close()}}>
     <section className="dialog-inner">
-      <div className="dialog-head"><h2>{editor.title}</h2><button className="icon-button" onClick={close} aria-label="Закрыть"><X/></button></div>
+      <div className="dialog-head"><h2>{editor.title}</h2><button className="icon-button" disabled={busy} onClick={close} aria-label="Закрыть"><X/></button></div>
       {editor.info}
       {editor.actions && <div className="dialog-actions">{editor.actions}</div>}
       {editor.save && <form onSubmit={submit}>
         <div className="form-grid">{editor.fields?.map(field=><label key={field.name}>{field.label}
-          {field.options ? <select aria-label={field.label} name={field.name} defaultValue={field.value ?? ''} required={!field.optional}>
+          {field.options ? <select aria-label={field.label} name={field.name} defaultValue={field.value ?? ''} required={!field.optional} disabled={busy}>
             <option value="">{field.placeholder ?? 'Выберите'}</option><Options options={field.options}/>
-          </select> : field.type==='textarea' ? <textarea aria-label={field.label} name={field.name} defaultValue={field.value} required={!field.optional}/> : <input aria-label={field.label} name={field.name} type={field.type ?? 'text'} defaultValue={field.value} required={!field.optional} min={field.min} max={field.max} step={field.step} readOnly={field.readOnly} placeholder={field.placeholder}/>}
+          </select> : field.type==='textarea' ? <textarea aria-label={field.label} name={field.name} defaultValue={field.value} disabled={busy} required={!field.optional}/> : <input aria-label={field.label} name={field.name} type={field.type ?? 'text'} defaultValue={field.value} required={!field.optional} min={field.min} max={field.max} step={field.step} disabled={busy} readOnly={field.readOnly} placeholder={field.placeholder}/>}
         </label>)}</div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="dialog-actions"><button type="button" className="button secondary" onClick={close}>Отмена</button><button className="button primary">{editor.submit ?? 'Сохранить'}</button></div>
+        <div className="dialog-actions"><button type="button" className="button secondary" disabled={busy} onClick={close}>Отмена</button><button className="button primary" disabled={busy}>{busy?'Сохранение…':editor.submit ?? 'Сохранить'}</button></div>
       </form>}
     </section>
   </dialog>

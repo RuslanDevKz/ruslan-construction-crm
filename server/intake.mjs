@@ -1,3 +1,5 @@
+import {incoming} from './inquiries.mjs'
+import {phoneKey} from './phone.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { Client } from './Client.mjs'
 
@@ -21,9 +23,7 @@ export function validateLead(body,now){
      !name || name.length>90 || !/\p{L}/u.test(name) || /[<>\r\n]/.test(name) ||
      !/^\+?[0-9 ()-]{10,24}$/.test(body.phone) || comment.length>1000 ||
      !services.has(service) || !projects.includes(project))return
-  let digits=body.phone.replace(/\D/g,'')
-  if(digits.length===10) digits='7'+digits
-  digits=digits.replace(/^8/,'7')
+  const digits=phoneKey(body.phone)
   if(!/^7[67]\d{9}$/.test(digits))return
   if(service==='callback'){
     if(!periods.includes(preferred)||date||time)return
@@ -67,12 +67,13 @@ export async function intake(client,req,res,send,local){
     for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{})}
     body=JSON.parse(raw)
   }
-  const now=new Date(Date.now()+5*3600000).toISOString().slice(0,16)
+  const received=new Date()
+  const now=new Date(+received+5*3600000).toISOString().slice(0,16)
   const lead=validateLead(body,now)
   if(!lead)return send(400,{})
   const {digits,name,project,service,comment,date,time,preferred,requestId}=lead
-  if(!await limit(db,'phone:'+digits,4,3600)||!await limit(db,'global',100,600))return send(429,{})
-  const day=now.slice(0,10)
+  // Rate-limit traffic, not independent inquiries from the same phone.
+  if(!await limit(db,'global',100,600))return send(429,{})
   const work=db.collection('workspaces')
   // Serialize against CRM edits and reuse the unique normalized phone key.
   for(let attempt=0;attempt<2;attempt++){
@@ -80,24 +81,19 @@ export async function intake(client,req,res,send,local){
       await client.withSession(session=>session.withTransaction(async()=>{
         const doc=await work.findOne({_id:'main',clientSchema:1},{session})
         const data=doc.data
-        if(data.deals.some(d=>d.requestId===requestId))return
+        if(data.deals.some(d=>!d.registeredBy&&d.requestId===requestId))return
         const existing=await db.collection('clients').findOne({phoneKey:digits},{session})
         const managers=data.employees.filter(e=>e.access==='Активен'&&e.role==='Менеджер')
         const manager=managers.find(e=>e.id===existing?.manager)?.id || managers[data.deals.length%managers.length]?.id || ''
-        const clientId=existing?.id||randomUUID()
         const projectId=data.projects.find(p=>p.name===project)?.id
         const history=[{at:now,note:services.get(service)+' · '+project+' · '+(preferred||date+' '+time)+' (Астана)'}]
         if(comment)history.push({at:now,note:comment,comment:true})
-        const deal={id:randomUUID(),client:clientId,manager,project:projectId||randomUUID(),source:'Сайт',
-          stage:'Новая заявка',budget:0,rooms:0,method:'',created:day,createdAt:new Date().toISOString(),history,
-          requestId,service,...(preferred?{preferred}:{appointment:date+'T'+time})}
+        const {deal,client:person}=incoming({name,phone:digits,requestId,existing,manager,project:projectId||randomUUID(),source:'Сайт',history,received})
+        Object.assign(deal,{service,...(preferred?{preferred}:{appointment:date+'T'+time})})
         const push={'data.deals':{$each:[deal],$position:0}}
         if(!projectId)push['data.projects']={id:deal.project,name:project,address:'Астана'}
         await work.updateOne({_id:'main'},{$push:push,$inc:{version:1}},{session})
-        if(!existing){
-          const phone='+7 '+digits.slice(1,4)+' '+digits.slice(4,7)+' '+digits.slice(7,9)+' '+digits.slice(9)
-          await new Client(db,session).sync([],[{id:clientId,name,phone,email:'',manager,contact:day}],data.employees)
-        }
+        if(!existing)await new Client(db,session).sync([],[person],data.employees)
       },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}}))
       return send(201,{accepted:true})
     }catch(error){

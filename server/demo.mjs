@@ -1,3 +1,5 @@
+import {register} from './inquiries.mjs'
+import {phoneKey} from './phone.mjs'
 import { roster } from './demo-clients.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 
@@ -45,6 +47,23 @@ export async function demo(rows,req,res,body,local,valid){
     return [200,{user,version:doc?.version??0,data:doc?.data??seed()}]
   }
   if(!cookie)return [401,{}]
+  if(req.method==='POST'&&body?.action==='createLead'){
+    for(let attempt=0;attempt<4;attempt++){
+      const doc=await rows.findOne({_id,expires:{$gt:new Date()}})
+      const version=doc?.version??0
+      const {data,created}=register(doc?.data??seed(),user,body)
+      if(!created)return [200,{user,version,data}]
+      if(Buffer.byteLength(JSON.stringify(data))>256000)return [413,{}]
+      try{
+        const saved=await rows.updateOne({_id,version},{$set:{data,expires},$inc:{version:1}},{upsert:!doc})
+        if(saved.matchedCount||saved.upsertedCount){
+          setCookie(lifetime)
+          return [201,{user,version:version+1,data}]
+        }
+      }catch(error){if(error.code!==11000)throw error}
+    }
+    return [409,{}]
+  }
   if(req.method==='POST'){
     setCookie(0)
     return [200,{}]
@@ -52,7 +71,7 @@ export async function demo(rows,req,res,body,local,valid){
   const {version,data}=body??{}
   if(!Number.isSafeInteger(version)||version<0||!valid(data)||body.reset)return [400,{}]
   if(Buffer.byteLength(JSON.stringify(data))>256000)return [413,{}]
-  const phones=data.clients.map(c=>String(c.phone).replace(/\D/g,'').replace(/^8/,'7'))
+  const phones=data.clients.map(c=>phoneKey(c.phone))
   if(new Set(phones).size!==phones.length)return [409,{}]
   if(version===0){
     await rows.insertOne({_id,version:1,data,expires})

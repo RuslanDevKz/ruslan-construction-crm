@@ -1,7 +1,9 @@
-import { astanaTime, expireBookings, formatPhone, paymentDetails, paymentStatuses, phoneKey, roles, ruDate, sources, stages, today, uid, visitStatuses, type Client, type Data, type Deal, type Employee, type Payment, type Project, type Stage, type Task, type Unit, type Visit } from './data'
+import type {Inquiry} from './useCrm'
+import { astanaTime, expireBookings, formatPhone, paymentDetails, paymentStatuses, phoneKey, receivedDate, roles, ruDate, sources, stages, today, uid, visitStatuses, type Client, type Data, type Deal, type Employee, type Payment, type Project, type Stage, type Task, type Unit, type Visit } from './data'
 import { numeric, optionsOf, value, type Editor } from './ui'
 
 export type Workspace = {
+  createLead:(input:Inquiry)=>Promise<string|void>
   demoMode?:boolean
   data: Data
   update: (change: (data: Data)=>Data, message?: string,reset?:{id:string;password:string})=>void
@@ -41,10 +43,12 @@ export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
   const {data,edit,update} = workspace
   const client = existing ?? data.clients.find(row=>row.id===deal?.client)
   const unit = deal&&data.units.find(row=>row.deal===deal.id)
+  const requestId=deal?.id??uid()
+  const managers=data.employees.filter(e=>e.access==='Активен'&&e.role==='Менеджер')
   const locked = deal && !ordinaryStages.includes(deal.stage)
   edit({
     title:deal?'Карточка сделки':'Новая заявка',
-    info:deal&&<><p className="record-note">{deal.stage}{unit&&' · Квартира № '+unit.number}{unit?.until&&' · Бронь до '+ruDate(unit.until)}{deal.contract&&' · Договор '+deal.contract+' от '+ruDate(deal.signed)}{deal.reason&&' · '+deal.reason}</p>
+    info:deal&&<>{deal.createdAt&&<p className="record-note">{deal.repeat?'Повторное обращение':'Обращение'} · {receivedDate(deal)} · {deal.contactName??client?.name} · {deal.contactPhone??client?.phone}</p>}<p className="record-note">{deal.stage}{unit&&' · Квартира № '+unit.number}{unit?.until&&' · Бронь до '+ruDate(unit.until)}{deal.contract&&' · Договор '+deal.contract+' от '+ruDate(deal.signed)}{deal.reason&&' · '+deal.reason}</p>
       <details className="record-history" open><summary>История сделки ({deal.history.length})</summary><DealHistory deal={deal}/></details></>,
     actions:deal&&<><button className="button secondary" onClick={()=>taskEditor(workspace,undefined,deal)}>Добавить задачу</button>
       {!deal.contract&&deal.stage!=='Отказ'&&(!workspace.manager||!unit)&&<button className="button secondary" onClick={()=>bookingEditor(workspace,deal)}>{unit?'Управлять бронью':'Забронировать'}</button>}
@@ -58,8 +62,8 @@ export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
       {name:'phone',label:'Телефон',type:'tel',value:client?.phone,readOnly:Boolean(client),placeholder:'+7 700 000 00 00'},
       {name:'source',label:'Источник',options:sources,value:deal?.source},
       {name:'project',label:'Жилой комплекс',options:optionsOf(data.projects),value:deal?.project ?? unit?.project},
-      {name:'manager',label:'Ответственный',options:staff(data,deal?.manager),value:deal?.manager ?? client?.manager ?? data.employees.find(person=>person.access==='Активен')?.id},
-      ...(locked?[]:[{name:'stage',label:'Этап',options:[...ordinaryStages],value:deal?.stage ?? stages[0]}]),
+      {name:'manager',label:'Ответственный',options:deal?staff(data,deal.manager):optionsOf(managers),value:deal?.manager??managers.find(e=>e.id===client?.manager)?.id??managers[0]?.id},
+      ...(!deal||locked?[]:[{name:'stage',label:'Этап',options:[...ordinaryStages],value:deal?.stage ?? stages[0]}]),
       {name:'budget',label:'Бюджет, ₸',type:'number',value:deal?.budget,min:0,optional:true},
       {name:'rooms',label:'Комнатность',type:'number',value:deal?.rooms||undefined,min:1,max:20,optional:true},
       {name:'method',label:'Способ оплаты',options:['Ипотека','Полная оплата','Рассрочка'],value:deal?.method,optional:true},
@@ -71,27 +75,22 @@ export function dealEditor(workspace:Workspace, deal?:Deal, existing?:Client) {
       const project = value(form,'project')
       if(!name||!/^7\d{10}$/.test(phoneKey(phone)))return 'Введите имя и казахстанский номер телефона в формате +7 700 000 00 00.'
       if(unit&&project!==unit.project)return 'Сначала освободите квартиру, чтобы изменить ЖК.'
-      const duplicate = data.clients.find(row=>phoneKey(row.phone)===phoneKey(phone))
-      if(!client&&!duplicate&&workspace.phoneTaken(phone))return 'Телефон уже есть в CRM. Обратитесь к руководителю.'
-      const person = client ?? duplicate ?? {id:uid(),name,phone:formatPhone(phone),email:'',manager:value(form,'manager'),contact:today()}
-      const stage = locked?deal.stage:value(form,'stage') as Stage
-      const note = value(form,'note')
-      const history:Deal['history'] = deal ? record(deal,deal.stage!==stage?'Этап изменён: '+stage:'Данные сделки обновлены') : [{at:astanaTime(),note:duplicate?'Заявка создана для существующего клиента':'Заявка создана'}]
-      if(note)history.push({at:astanaTime(),note,comment:true})
-      const row:Deal = {...deal,id:deal?.id??uid(),client:person.id,project,stage,manager:value(form,'manager'),source:value(form,'source'),budget:numeric(form,'budget'),rooms:numeric(form,'rooms'),method:value(form,'method'),created:deal?.created??today(),history}
+      const note=value(form,'note')
+      const fields={project,manager:value(form,'manager'),source:value(form,'source'),budget:numeric(form,'budget'),rooms:numeric(form,'rooms'),method:value(form,'method')}
+      if(!deal)return workspace.createLead({...fields,name,phone,note,requestId})
+      const stage=locked?deal.stage:value(form,'stage') as Stage
       update(current=>{
-        const latest=deal&&current.deals.find(item=>item.id===deal.id)
-        const updated=latest?{
-          ...row,
-          stage:locked?latest.stage:row.stage,
-          history:[...latest.history,...history.slice(deal.history.length)],
-        }:row
+        const latest=current.deals.find(item=>item.id===deal.id)
+        if(!latest)return current
+        const history=record(latest,latest.stage!==stage?'Этап изменён: '+stage:'Данные сделки обновлены')
+        if(note)history.push({at:astanaTime(),note,comment:true})
+        const updated={...latest,...fields,stage:locked?latest.stage:stage,history}
         return {
           ...current,
           deals:replace(current.deals,updated),
-          clients:replace(current.clients,note?{...person,contact:today()}:person),
+          clients:note?current.clients.map(c=>c.id===latest.client&&(!workspace.manager||c.manager===workspace.manager)?{...c,contact:today()}:c):current.clients,
         }
-      },duplicate&&!client?'Заявка привязана к существующему клиенту':'Сделка сохранена')
+      },'Сделка сохранена')
     },
   })
 }

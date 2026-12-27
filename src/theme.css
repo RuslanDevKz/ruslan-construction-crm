@@ -187,3 +187,5 @@ dialog::backdrop {background:#21184e52;backdrop-filter:blur(3px)}
 .quick button {font-size:14px;overflow-wrap:anywhere}
 .quick small {display:block;margin-top:4px}
 @media(max-width:1150px){.quick {display:none}}
+.badge.repeat {display:block;background:var(--soft);color:var(--navy);font-size:11px;padding:4px 8px}
+td .badge.repeat {margin-top:4px}
