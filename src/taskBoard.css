@@ -27,7 +27,7 @@
 .task-card .task-bottom {margin-top:3px;border-top:1px solid var(--line);padding-top:10px}
 .task-card .avatar {width:24px;height:24px;font-size:10px}
 .task-bottom span:nth-child(2) {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.task-bottom small {margin-left:auto;font-size:11px;color:var(--accent);background:var(--tint);padding:4px 8px;border-radius:7px;font-weight:600}
+.task-bottom small {flex:none;white-space:nowrap;margin-left:auto;font-size:11px;color:var(--accent);background:var(--tint);padding:4px 8px;border-radius:7px;font-weight:600}
 .task-check {position:absolute;right:8px;top:9px;width:30px;height:30px;border:1px solid #dcd5fd;border-radius:9px;background:#f8f6ff;color:var(--blue);display:grid;place-items:center}
 .task-check:hover,.task-check:focus-visible {border-color:#087750;color:white;background:#087750}
 @media(max-width:580px){
